@@ -139,7 +139,7 @@ import { apexSpeedLines, apexVfxEvents, countSkyDodges, type ApexVfxFrame } from
 import { APEX_CHASE_POSE, SLOW_MO_SECONDS, apexTitleDurationSeconds, apexTitleSequence, chaseCameraOffsets, createApexSlowMo } from "./render/cinematics";
 import { CHASE_CAMERA_BACK, CHASE_CAMERA_UP, createCameraClearance, type ClearanceVehicle } from "./render/cameraClearance";
 import { createApexSmokeAtlas, createApexSparkAtlas, registerApexVfx } from "./art/vfx";
-import { InstancePool, parked, warmEmptyPools, warmPoolCapacity } from "./render/instancePool";
+import { InstancePool, modelLoaded, parked, warmEmptyPools, warmPoolCapacity } from "./render/instancePool";
 import { apexQaCrops, type QaCrop } from "./render/qa";
 import {
   APEX_PLAYER_WAKE,
@@ -1107,10 +1107,11 @@ function labRendererAndOutput(): Pick<ReturnType<typeof labAppOptions>, "rendere
 }
 
 async function bootRoadsterRushAura3D(): Promise<void> {
-  const canvas = document.getElementById("game") as HTMLCanvasElement | null;
-  if (!canvas) {
+  const found = document.getElementById("game") as HTMLCanvasElement | null;
+  if (!found) {
     throw new Error("Missing #game canvas element for Roadster Rush.");
   }
+  const canvas: HTMLCanvasElement = found;
 
   // A1: the boot meter follows real boot work (it was a fixed 1.4 s animation over a static "100%" label).
   const loading = createLoadingProgress({ onProgress: paintBootProgress });
@@ -1368,6 +1369,14 @@ async function bootRoadsterRushAura3D(): Promise<void> {
     trafficNear[vType] = pool(`traffic-${vType}-near`, NEAR_CAPACITY[vType]);
     trafficFar[vType] = pool(`traffic-${vType}-far`, POOL_CAPACITY[vType]);
   }
+  /** Body models stream in after the first frames, later than wheels and shadows: which pools have theirs (asked until they do). */
+  const loadedBodies = new Set<string>();
+  const bodyLoaded = (vType: VehicleType, part: "near" | "far"): boolean => {
+    if (!IDOL_TRAFFIC[vType]) return true;
+    const id = poolId(`traffic-${vType}-${part}`);
+    if (!loadedBodies.has(id) && modelLoaded(auraApp.nodes.get(id))) loadedBodies.add(id);
+    return loadedBodies.has(id);
+  };
   const rampPool = pool("carrier-ramps", POOL_CAPACITY.carrier);
   const rampRailPool = pool("carrier-ramp-rails", POOL_CAPACITY.carrier * 2);
   const rampChevronPool = pool("carrier-ramp-chevrons", POOL_CAPACITY.carrier * 3);
@@ -2427,6 +2436,7 @@ async function bootRoadsterRushAura3D(): Promise<void> {
       for (let part = 0; part < 2; part++) {
         const list = part === 0 ? nearScratch : farScratch;
         const target = part === 0 ? near : far;
+        const hasBody = bodyLoaded(vType, part === 0 ? "near" : "far");
         for (let i = 0; i < list.length; i++) {
           const v = list[i];
           const vx = rx(Number(v.x ?? 0));
@@ -2451,6 +2461,8 @@ async function bootRoadsterRushAura3D(): Promise<void> {
           const nearIdol = part === 0 && isIdol;
           const bodyFit = nearIdol ? nearBody.fit : [fitX, fitY, fitZ];
           if (!target.add(vx, ry(Math.max(0, hopY) + (nearIdol ? nearBody.lift : 0)), vz, pitchSign * vpitch, vyaw + classYaw, -vroll, bodyFit[0], bodyFit[1], bodyFit[2])) continue;
+          // No wheels, shadow, ramp or lights on the road before there is a vehicle to carry them
+          if (!hasBody) continue;
           if (nearIdol) {
             // Wheels follow the body's hop (honk bounce, ride bob) so they never drop out of the arches
             // drawn rolling distance: follows the vehicle's z but the spin is capped (no strobing at speed)
