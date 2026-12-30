@@ -3189,7 +3189,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-links-3d/src/main.ts",
-        "sha256": "53d5749be92fd3548757edaa7c45eef31afdf748fc1a049f9ca1b4b0bfd7c6e0"
+        "sha256": "fde05c2ed2463da74c6314b3aff606479e5dc87ec3bc4ded0de0341124d123eb"
       },
       "sourceDependencies": [
         {
@@ -3522,7 +3522,7 @@
       },
       "source": {
         "path": "apps/showcase-roadster-rush/src/main.ts",
-        "sha256": "f47362c4805beeb4b2f981b416072e5a1beec85f3ee914619f3df1d74587dd0a"
+        "sha256": "d6cc5b927e3b58b379862a27719fd9f44ece1e3949dedf84332ba3a3ba2d6278"
       },
       "sourceDependencies": [
         {
@@ -4280,7 +4280,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/world.ts",
-          "sha256": "28e625ca100474c9e7301c3c9edbb174d3dc25e00d2cd0908d629310714420bc"
+          "sha256": "fcddc2680d2852386c9da8e76ea0f321bb95c4c0c246520d9a026c1ccbb6426f"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/game.ts",
@@ -4397,7 +4397,7 @@
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/world.ts",
-          "sha256": "28e625ca100474c9e7301c3c9edbb174d3dc25e00d2cd0908d629310714420bc"
+          "sha256": "fcddc2680d2852386c9da8e76ea0f321bb95c4c0c246520d9a026c1ccbb6426f"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/game.ts",
@@ -6584,7 +6584,7 @@
       },
       "source": {
         "path": "apps/showcase-shape-shift-sprint/src/main.ts",
-        "sha256": "34c4fda519f9f567e6d5ba707b6896ce198b4e77a6a19f26f4b274740b18ec65"
+        "sha256": "469b9a704333b5170d07aa9a8a741b0cbe0715a3c7e7497de373dd75ca5c4528"
       },
       "sourceDependencies": [
         {
@@ -6593,7 +6593,7 @@
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/world.ts",
-          "sha256": "08fe0e8c4e414a824e6e8e8ec75e2489cd3b236e49d2327402ccc58648ae4bf7"
+          "sha256": "d2f68baef6266ea3ac983f78e619d6395192885a643ed3cf632b2d3cb063aea7"
         },
         {
           "path": "apps/showcase-shape-shift-sprint/src/look.ts",
