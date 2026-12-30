@@ -19,6 +19,7 @@ import {
   scene,
   world
 } from "@aura3d/engine";
+import { ghostMaterial } from "./portraitCalm";
 import { laneZ, type Lane } from "./world";
 
 export type CrossHopSceneAddNode = Parameters<ReturnType<typeof scene>["add"]>[0];
@@ -58,9 +59,9 @@ const BUBBLE_COUNT = 6;
 const FUR_BUSH_COUNT = 4;
 const FUR_LAYERS = 4;
 const PAVER_COUNT = 4;
-const GHOST_ID = "ch-v64-ghost-hopper";
+export const GHOST_ID = "ch-v64-ghost-hopper";
 
-export function createCrossHopV64Enhancements(): CrossHopV64Runtime {
+export function createCrossHopV64Enhancements(portrait = false): CrossHopV64Runtime {
   const nodes: CrossHopSceneAddNode[] = [];
 
   // 1. world.grass — roadside meadow verge grass tufts strictly on outer verges & safe starting meadow
@@ -256,17 +257,7 @@ export function createCrossHopV64Enhancements(): CrossHopV64Runtime {
   });
 
   // Translucent sky-emerald ghost rival critter synced through the local loopback room & predictor
-  const ghostMat = material.pbr({
-    name: "cross-hop loopback ghost rival",
-    color: "#6ce6ff",
-    emissive: "#2bb8e6",
-    emissiveIntensity: 0.45,
-    // self-lit loopback hologram: a practical glow, not fill light smuggled into a material
-    practical: true,
-    roughness: 0.25,
-    metalness: 0.05,
-    opacity: 0.56
-  });
+  const ghostMat = ghostMaterial(portrait);
   nodes.push(
     primitives.sphere({
       name: GHOST_ID,

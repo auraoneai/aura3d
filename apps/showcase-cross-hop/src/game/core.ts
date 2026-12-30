@@ -34,8 +34,9 @@ import {
 } from "../art/proceduralModels";
 import { critterPartAngles, critterPartPose, type CritterMotionState } from "./critterRig";
 import { createCrossHopLiving, type CrossHopLivingRuntime } from "./livingCrossHop";
-import { createCrossHopV64Enhancements, type CrossHopV64Runtime } from "./crossHopV64";
+import { GHOST_ID, createCrossHopV64Enhancements, type CrossHopV64Runtime } from "./crossHopV64";
 import { createSplashRuntime, detectSplashTier, WATER_STYLE, type SplashRuntime } from "../../../../examples/shared/liquid-splash";
+import { CritterCalm, FAR_GLOW, PAD_TINT, SPLASH_SHARE, farGlow, farMoverTint, farPaint, ghostMaterial, hopRingMaterial, isPortrait } from "./portraitCalm";
 import { barkTint, coolLava, groundLevel, luminance, moverTint, nearMeadow, nearWeight, paintLevel, railLevel, settle } from "./laneContrast";
 
 let activeCrossHopLiving: CrossHopLivingRuntime | null = null;
@@ -261,6 +262,11 @@ export function chaseCameraX(px: number, aspect: number): [number, number] {
   const shift = Math.abs(off) > lim ? off - Math.sign(off) * lim : 0;
   return [camX + shift, tgtX + shift];
 }
+/** Upright screen: see portraitCalm.ts. Set once a frame by `syncVisuals`. */
+let portrait = false;
+const critterCalmer = new CritterCalm();
+/** Asked once a frame and when nodes are built; the 4.6 look stays as it is. */
+const uprightNow = (): boolean => lookMode !== "original" && isPortrait(viewAspect());
 function viewAspect(): number {
   return typeof window !== "undefined" && window.innerHeight > 0 ? window.innerWidth / window.innerHeight : 16 / 9;
 }
@@ -339,6 +345,7 @@ function instIdol(k: IdolPoolKey, x: number, y: number, z: number, ry = 0): void
   const [sx, sy, sz] = IDOL_SCALE[k];
   inst(k, x, y, z, sx, sy, sz, "#ffffff", ry);
 }
+const vehicleTint = (pool: string, ahead: number): string => (portrait ? farMoverTint(pool, moverTint(ahead)) : moverTint(ahead));
 /** Recolours the instance `instIdol` just placed. */
 function tintLast(k: IdolPoolKey, tint: string): void {
   const pool = P(k);
@@ -780,6 +787,7 @@ const SPECTATOR_CRITTERS: readonly CritterAssetId[] = [
 ];
 
 export function buildScene(): unknown {
+  critterCalmer.reset();
   if (lookMode === "vivid") return buildVividScene();
   return lookMode === "original" ? buildOriginalScene() : buildDioramaScene();
 }
@@ -787,9 +795,18 @@ export function buildScene(): unknown {
 /** Every platform hop throws water: at full white, several splashes a second flash (WCAG 2.3.1). */
 export const RIVER_STYLE = { ...WATER_STYLE, sheet: [0.3, 0.5, 0.58], drop: [0.42, 0.6, 0.66], foam: [0.4, 0.52, 0.55] } as const;
 
+/** The colours in use: `RIVER_STYLE`, dimmer on an upright screen (the splash reads them every frame). */
+const riverStyle: { -readonly [K in keyof typeof RIVER_STYLE]: K extends "sheet" | "drop" | "foam" ? readonly [number, number, number] : (typeof RIVER_STYLE)[K] } = { ...RIVER_STYLE };
+const dimmed = (c: readonly [number, number, number], k: number): readonly [number, number, number] => [c[0] * k, c[1] * k, c[2] * k];
+function styleRiver(upright: boolean): void {
+  const k = upright ? SPLASH_SHARE : 1;
+  riverStyle.sheet = dimmed(RIVER_STYLE.sheet, k); riverStyle.foam = dimmed(RIVER_STYLE.foam, k); riverStyle.drop = dimmed(RIVER_STYLE.drop, k);
+}
+
 /** The river's thrown water, rings and foam (examples/shared/liquid-splash.ts); one set of buffers, rebuilt only with the scene. */
 function buildRiverSplashNodes(): never[] {
-  riverSplash = createSplashRuntime({ id: "river-throw", tier: detectSplashTier(reducedMotion), style: RIVER_STYLE });
+  styleRiver(uprightNow());
+  riverSplash = createSplashRuntime({ id: "river-throw", tier: detectSplashTier(reducedMotion), style: riverStyle });
   return riverSplash.nodes as never[];
 }
 
@@ -1059,7 +1076,7 @@ function buildVividScene(): unknown {
   activeCrossHopLiving = createCrossHopLiving();
   s.addMany(activeCrossHopLiving.nodes as never[]);
   activeCrossHopV64?.dispose();
-  activeCrossHopV64 = createCrossHopV64Enhancements();
+  activeCrossHopV64 = createCrossHopV64Enhancements(uprightNow());
   s.addMany(activeCrossHopV64.nodes as never[]);
   s.addMany(poolNodes(false, true, V0.floor) as never[]);
   return s.toJSON();
@@ -1124,7 +1141,7 @@ function buildDioramaScene(): unknown {
   activeCrossHopLiving = createCrossHopLiving();
   s.addMany(activeCrossHopLiving.nodes as never[]);
   activeCrossHopV64?.dispose();
-  activeCrossHopV64 = createCrossHopV64Enhancements();
+  activeCrossHopV64 = createCrossHopV64Enhancements(uprightNow());
   s.addMany(activeCrossHopV64.nodes as never[]);
   s.addMany(poolNodes(true) as never[]);
   return s.toJSON();
@@ -1250,15 +1267,7 @@ function poolNodes(diorama: boolean, flatFloor = diorama, floorColor?: string) {
       name: "player-hop-ring",
       size: [0.76, 0.76, 0.045],
       rotation: [Math.PI / 2, 0, 0],
-      material: material.emissive({
-        color: "#ffe47a",
-        emissive: "#ffd24a",
-        emissiveIntensity: 1.05,
-        practical: true,
-        alphaMode: "blend",
-        opacity: 0.64,
-        depthWrite: false
-      }),
+      material: hopRingMaterial(uprightNow()),
       castShadow: false,
       receiveShadow: false
     }).position(0, -999, 0).runtime(game.runtimeNode("player-hop-ring")),
@@ -1316,7 +1325,7 @@ function poolNodes(diorama: boolean, flatFloor = diorama, floorColor?: string) {
       instances.box({ name: "s-asphalt", size: [1, 1, 1], material: dampAsphaltMaterial(), transforms: pad(CAP.asphalt), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-asphalt")),
       instances.box({ name: "v-water", size: [1, 1, 1], material: riverWaterMaterial(), transforms: pad(CAP.water), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-water")),
       instances.box({ name: "s-gravel", size: [1, 1, 1], material: material.pbr({ color: "#ffffff", roughness: 0.95, metalness: 0, clearcoat: 0, sheen: 0 }), transforms: pad(CAP.gravel), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-gravel")),
-      instances.box({ name: "s-lava", size: [1, 1, 1], material: lavaMagmaMaterial(), transforms: pad(CAP.lava), receiveShadow: false, castShadow: false }).runtime(game.runtimeNode("pool-lava"))
+      instances.box({ name: "s-lava", size: [1, 1, 1], material: lavaMagmaMaterial(uprightNow() ? FAR_GLOW : 1), transforms: pad(CAP.lava), receiveShadow: false, castShadow: false }).runtime(game.runtimeNode("pool-lava"))
     );
   }
   if (diorama) {
@@ -1325,7 +1334,7 @@ function poolNodes(diorama: boolean, flatFloor = diorama, floorColor?: string) {
       instances.box({ name: "s-asphalt", size: [1, 1, 1], material: dampAsphaltMaterial(), transforms: pad(CAP.asphalt), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-asphalt")),
       instances.box({ name: "s-water", size: [1, 1, 1], material: riverWaterMaterial(), transforms: pad(CAP.water), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-water")),
       instances.box({ name: "s-gravel", size: [1, 1, 1], material: material.pbr({ color: "#ffffff", roughness: 0.97, metalness: 0, clearcoat: 0, sheen: 0 }), transforms: pad(CAP.gravel), receiveShadow: true, castShadow: false }).runtime(game.runtimeNode("pool-gravel")),
-      instances.box({ name: "s-lava", size: [1, 1, 1], material: lavaMagmaMaterial(), transforms: pad(CAP.lava), receiveShadow: false, castShadow: false }).runtime(game.runtimeNode("pool-lava"))
+      instances.box({ name: "s-lava", size: [1, 1, 1], material: lavaMagmaMaterial(uprightNow() ? FAR_GLOW : 1), transforms: pad(CAP.lava), receiveShadow: false, castShadow: false }).runtime(game.runtimeNode("pool-lava"))
     );
   }
   return out;
@@ -2178,6 +2187,16 @@ function syncDioramaCamera(px: number, pz: number, py: number, warn: number): vo
   dioramaView.bandCenter = band;
 }
 
+/** A turned screen: the few materials that differ are swapped once, the lanes repaint through `staticKey`. */
+function applyOrientation(upright: boolean): void {
+  portrait = upright;
+  styleRiver(upright);
+  const swap = (id: string, m: unknown): void => { try { (app!.nodes.get(id) as { setMaterial?(m: unknown): void } | undefined)?.setMaterial?.(m); } catch { /* not mounted */ } };
+  swap("player-hop-ring", hopRingMaterial(upright));
+  swap(GHOST_ID, ghostMaterial(upright));
+  (app!.nodes.get("pool-lava") as { setUniform?(name: string, value: number): void } | undefined)?.setUniform?.("glowShare", upright ? FAR_GLOW : 1);
+}
+
 export function syncVisuals(alpha = 1): void {
   if (!app) return;
   const nodes = app.nodes;
@@ -2187,7 +2206,9 @@ export function syncVisuals(alpha = 1): void {
   lastDrawTime = tr;
 
   const lo = Math.max(0, st.playerRow - ROW_BEHIND), hi = st.playerRow + ROW_AHEAD;
-  const key = `${st.runId}|${lo}|${hi}|${st.themeIdx}`;
+  const upright = uprightNow();
+  if (upright !== portrait) applyOrientation(upright);
+  const key = `${st.runId}|${lo}|${hi}|${st.themeIdx}${portrait ? "|portrait" : ""}`;
   const rebuildStatic = key !== staticKey;
   for (const k of rebuildStatic ? (Object.keys(CAP) as (keyof typeof CAP)[]) : DYNAMIC_POOLS) P(k).n = 0;
 
@@ -2222,6 +2243,7 @@ export function syncVisuals(alpha = 1): void {
       // Lilypads: single-draw merged notched leaf + vein star + lotus bud with top surface at PAD_TOP (CH-16, WP-13).
       else if (l.moverKind === "pad") {
         instIdol("pad", x, IDOL_WATERLINE.padTop - idolDrawnHeight("pad"), z, (r * 1.7 + i) % (Math.PI * 2));
+        if (portrait && nearWeight(r - st.playerRow) > 0) tintLast("pad", PAD_TINT);
       }
       // Lava stones: single-draw merged basalt boulder + flat playable top at y = 0.16, sz = 0.88 inside LANE_D = 1.15
       else if (l.moverKind === "stone") {
@@ -2239,7 +2261,7 @@ export function syncVisuals(alpha = 1): void {
           for (let c = 0; c < TRAIN_CARS; c++) {
             const cx = x + (c - (TRAIN_CARS - 1) / 2) * TRAIN_CAR_LENGTH;
             // Idol pass: the lead car is the bullet-nose locomotive, the rest are matching coaches (every look).
-            instIdolVehicle(c !== leadIdx ? "coach" : "train", cx, roadTopY, z, ry + IDOL_ALONG_X, cx * l.dir, moverTint(r - st.playerRow));
+            instIdolVehicle(c !== leadIdx ? "coach" : "train", cx, roadTopY, z, ry + IDOL_ALONG_X, cx * l.dir, vehicleTint("train", r - st.playerRow));
             if (lookMode !== "original" && c < TRAIN_CARS - 1) {
               inst("coupler", cx + TRAIN_CAR_LENGTH * 0.5, roadTopY + 0.34, z, 0.16, 0.36, 0.52, "#1f2430");
             }
@@ -2247,7 +2269,7 @@ export function syncVisuals(alpha = 1): void {
           const [th, td] = SHADE_SIZE.train!;
           shade(x, roadTopY, z, TRAIN_CARS * TRAIN_CAR_LENGTH * 0.98, td, th);
         } else {
-          instIdolVehicle(pool, x, roadTopY + lift, z, ry + IDOL_ALONG_X, x * l.dir, moverTint(r - st.playerRow));
+          instIdolVehicle(pool, x, roadTopY + lift, z, ry + IDOL_ALONG_X, x * l.dir, vehicleTint(pool, r - st.playerRow));
           const [sh, sd] = SHADE_SIZE[pool] ?? [0.8, 0.95];
           const lengths = MOVER_LENGTH as Record<string, number>;
           shade(x, roadTopY, z, (lengths[pool] ?? lengths[kind] ?? 2) * 0.96, sd, sh + lift);
@@ -2341,6 +2363,7 @@ export function syncVisuals(alpha = 1): void {
         );
       }
     }
+    if (portrait || critterCalmer.active) critterCalmer.sync(nodes.get("player-body") as Parameters<CritterCalm["sync"]>[0], portrait, st.critter.asset, THEMES[st.themeIdx]!.palette.meadow);
     // Idol pass: body animation (crouch, push-off, flap, ear/tail trail, landing settle, idle sway) on the split parts.
     poseCritterParts(nodes.get("player-body"), idolCritterKey(st.critter.asset), {
       t: st.hop.t, hopping: pose.hopping && !st.dead, landSince, time: tr, reducedMotion
@@ -2528,7 +2551,7 @@ function paintDioramaGround(l: Lane, z: number): boolean {
       case "tram": inst("asphalt", 0, 0, z, STRIP_W, 0.24, LANE_D, settle(S.gravel, level, near)); return true;
       case "river": inst("water", 0, -0.08, z, STRIP_W, 0.16, LANE_D, pal.water); return true;
       case "rail": inst("gravel", 0, -0.02, z, STRIP_W, 0.2, LANE_D, settle(pal.railbed, level, near)); return true;
-      case "lava": inst("lava", 0, -0.08, z, STRIP_W, 0.16, LANE_D, coolLava(pal.lava, meadow, near)); return true;
+      case "lava": inst("lava", 0, -0.08, z, STRIP_W, 0.16, LANE_D, coolLava(portrait ? farGlow(pal.lava) : pal.lava, meadow, near)); return true;
     }
     return false;
   }
@@ -2563,7 +2586,7 @@ function paintLaneDetails(l: Lane, r: number, tr: number, statics: boolean, play
   // Paint and rails near the camera keep their hue at about the meadow's brightness (see laneContrast.ts).
   const near = rich ? nearWeight(r - st.playerRow) : 0;
   const meadow = nearMeadow(luminance(pal.meadow));
-  const paint = (hex: string): string => settle(hex, paintLevel(meadow), near);
+  const paint = (hex: string): string => { const out = settle(hex, paintLevel(meadow), near); return portrait ? farPaint(out) : out; };
   switch (l.type) {
     case "meadow":
       if (statics && withGround) inst("ground", 0, 0, z, STRIP_W, 0.24, LANE_D, pal.meadow);
@@ -2609,7 +2632,7 @@ function paintLaneDetails(l: Lane, r: number, tr: number, statics: boolean, play
       if (statics) {
         if (withGround) inst("ground", 0, -0.02, z, STRIP_W, 0.2, LANE_D, pal.railbed);
         // Batched single-draw timber sleepers, steel tie plates & dual rails across STRIP_W (WP-13 >=60 FPS batching).
-        inst("railTrack", 0, 0.078, z, 1, 1, 1, rich ? settle("#ffffff", 0.42, near) : "#dce2ea");
+        inst("railTrack", 0, 0.078, z, 1, 1, 1, rich ? (portrait ? farPaint(settle("#ffffff", 0.42, near)) : settle("#ffffff", 0.42, near)) : "#dce2ea");
         // Crossing posts, porcelain crossbuck X blades & brass signal bell crown at both signals (CH-E5, WP-13).
         for (const side of [-1, 1] as const) {
           const sz = z + side * LANE_D * 0.42;
@@ -2664,7 +2687,7 @@ function paintLaneDetails(l: Lane, r: number, tr: number, statics: boolean, play
         if (withGround) inst("ground", 0, -0.08, z, STRIP_W, 0.16, LANE_D, pal.lava);
         for (let x = -15; x < 16; x += 3.1) inst("detail", x, 0.01, z + (((r * 7 + x) % 3) - 1) * 0.3, 1.3, 0.06, 0.36, settle(pal.crust, railLevel(meadow), near));
       }
-      for (const side of [-1, 1] as const) inst(near > 0 ? "warn" : "glow", 0, 0.01, z + side * LANE_D * 0.46, STRIP_W, 0.03, 0.08, coolLava("#ff6a2a", luminance(pal.meadow), near));
+      for (const side of [-1, 1] as const) inst(near > 0 ? "warn" : "glow", 0, 0.01, z + side * LANE_D * 0.46, STRIP_W, 0.03, 0.08, coolLava(portrait ? farGlow("#ff6a2a") : "#ff6a2a", luminance(pal.meadow), near));
       break;
   }
 }
@@ -2873,6 +2896,7 @@ export function swapCritter(c: CritterDef): void {
     const n0 = app.nodes as unknown as { require(id:string): { setPosition(x:number,y:number,z:number):void }; remove(id: string): void; add(n: never): void };
     const pz = laneZ(st.playerRow);
     const py = playerBaseY(lane(st.playerRow));
+    critterCalmer.reset();
     n0.remove("player");
     n0.add(
       buildIdolCritterNode(c.asset, { name: "player", targetHeight: 1.05, castShadow: true })

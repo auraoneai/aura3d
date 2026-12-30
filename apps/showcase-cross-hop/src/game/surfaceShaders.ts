@@ -585,8 +585,9 @@ ${SIERRA_WATER_HELPERS_WGSL}
 /**
  * Instanced glowing pahoehoe magma-fissure shader (`s-lava`): ropy folded cooled basalt
  * crusts floating over pulsing incandescent convective magma veins (`practical: true`).
+ * `glowShare` is how much of its light far lava keeps (upright screens, portraitCalm.ts).
  */
-export function lavaMagmaMaterial(): AuraMaterialSpec {
+export function lavaMagmaMaterial(glowShare = 1): AuraMaterialSpec {
   const fragmentGlsl = /* glsl */ `
 #include <a3d_ssr>
 in vec3 vWorld;
@@ -629,6 +630,7 @@ void main() {
   vec3 ember = max(vInstColor.rgb * 1.15, magmaColor);
   vec3 col = mix(basaltRope, ember, smoothstep(0.16, 0.64, heat));
   col = mix(col, hotCore, smoothstep(0.70, 0.96, heat));
+  col *= glowShare;
   // Near the camera the lane is a cooled crust in its instance colour, close to the ground beside it (laneContrast.ts):
   // whole lava lanes pass the camera with every hop (WCAG 2.3.1). Farther away it glows.
   col = mix(col, vInstColor.rgb * (0.84 + 0.32 * heat), 1.0 - smoothstep(10.5, 15.0, distance(cameraPosition, vWorld)));
@@ -664,6 +666,7 @@ void main() {
   let ember = max(vInstColor.rgb * 1.15, aura.u_magmaColor);
   var col = mix(basaltRope, ember, smoothstep(0.16, 0.64, heat));
   col = mix(col, hotCore, smoothstep(0.70, 0.96, heat));
+  col = col * aura.u_glowShare;
   // Near the camera the lane is a cooled crust in its instance colour, close to the ground beside it (laneContrast.ts):
   // whole lava lanes pass the camera with every hop (WCAG 2.3.1). Farther away it glows.
   col = mix(col, vInstColor.rgb * (0.84 + 0.32 * heat), 1.0 - smoothstep(10.5, 15.0, distance(aura.u_cameraPosition, vWorld)));
@@ -679,6 +682,7 @@ void main() {
       uniforms: {
         crustColor: { type: "color3", value: [0.09, 0.05, 0.05] },
         magmaColor: { type: "color3", value: [0.98, 0.34, 0.08] },
+        glowShare: { type: "f32", value: glowShare },
         magmaScale: { type: "f32", value: 0.78 },
         flowSpeed: { type: "f32", value: 0.75 }
       },
