@@ -49,6 +49,18 @@ struct BankVarying {
 }`);
 
 /**
+ * Flash safety on phones (WCAG 2.3.1). A portrait frame shows the wall large, and when the camera swings after a shot its lit
+ * strips and dark panels cross the same pixels up to eight times a second. The grade turns lit mahogany into a saturated red,
+ * the strictest flash there is. In portrait the wood therefore leans toward walnut brown at the same brightness; from a square
+ * frame on nothing changes. `full` and `none` are frame widths over heights.
+ */
+export const PORTRAIT_WOOD = { brown: [1, 0.62, 0.4], share: 0.8, full: 0.75, none: 1 } as const;
+const f = (value: number): string => value.toFixed(4);
+const BROWN = PORTRAIT_WOOD.brown.map((v) => f(v / (0.2126 * PORTRAIT_WOOD.brown[0] + 0.7152 * PORTRAIT_WOOD.brown[1] + 0.0722 * PORTRAIT_WOOD.brown[2]))).join(", ");
+const portraitWood = (vec3: string, projection: string): string =>
+  `mix(wood, ${vec3}(${BROWN}) * dot(wood, ${vec3}(0.2126, 0.7152, 0.0722)), ${f(PORTRAIT_WOOD.share)} * (1.0 - smoothstep(${f(PORTRAIT_WOOD.full)}, ${f(PORTRAIT_WOOD.none)}, ${projection}[1][1] / ${projection}[0][0])))`;
+
+/**
  * Paired GLSL 300 es + WGSL vintage figured mahogany & inlaid brass billiards-hall wainscoting shader.
  * Replaces the upper-left pitch-black void with warm dimly-lit raised-panel mahogany craftsmanship,
  * inlaid brass picture-rail trim, carved bevel highlights, and soft amber sconce bounce.
@@ -107,6 +119,7 @@ void main() {
   vec3 mahogGold = vec3(0.285, 0.118, 0.046);
   vec3 wood = mix(mahogDark, mahogRich, clamp(0.32 + rings * 0.52, 0.0, 1.0));
   wood = mix(wood, mahogGold, smoothstep(0.64, 0.96, rings) * 0.55) * (0.88 + 0.20 * pore);
+  wood = ${portraitWood("vec3", "projectionMatrix")};
 
   // Subtle carved relief shadowing around raised panel mouldings
   float panelTone = mix(0.84, 1.18, innerBevel) * mix(1.0, 1.28, bevelLip);
@@ -187,6 +200,7 @@ void main() {
   let mahogGold = vec3<f32>(0.285, 0.118, 0.046);
   var wood = mix(mahogDark, mahogRich, clamp(0.32 + rings * 0.52, 0.0, 1.0));
   wood = mix(wood, mahogGold, smoothstep(0.64, 0.96, rings) * 0.55) * (0.88 + 0.20 * pore);
+  wood = ${portraitWood("vec3<f32>", "aura.u_projectionMatrix")};
 
   let panelTone = mix(0.84, 1.18, innerBevel) * mix(1.0, 1.28, bevelLip);
   let brassCol = vec3<f32>(0.76, 0.56, 0.22);
