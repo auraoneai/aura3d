@@ -6134,12 +6134,12 @@
       },
       "source": {
         "path": "apps/showcase-aura-diamond-3d/src/main.ts",
-        "sha256": "4cf6c602a01e51bc5ca7600db503b839e8bd82ade2076f7382a5ac236a513f5e"
+        "sha256": "d1d1c0709c51fa6ff55f7f5cbcaf50f88de52a4bbcee107241f6648a718eaf65"
       },
       "sourceDependencies": [
         {
           "path": "apps/showcase-aura-diamond-3d/src/scene.ts",
-          "sha256": "24112a4974f480e89b616ff70d3960bd6b5dc0b2305af3eefa14b228692fc888"
+          "sha256": "b80a7c12541f4f60f7a781aca17bb975f51a69f4c24c32e16c4c4de4a72de25d"
         },
         {
           "path": "apps/showcase-aura-diamond-3d/src/rules.ts",
