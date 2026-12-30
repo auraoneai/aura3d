@@ -44,7 +44,7 @@ import { setActiveCourse } from "../../../examples/strange-orbit-port/track";
 import { GOUACHE_LIVERIES, buildWorld, type WorldRuntime } from "./world";
 import { mountOrbitalV64Layer, type OrbitalV64Layer } from "./v640-orbital";
 import { lookExposure, lookFromSearch } from "./art/look";
-import { RolledComfort } from "./art/comfort";
+import { onOpeningStraight, RolledComfort } from "./art/comfort";
 import { barsWanted } from "./art/director";
 import { mountOrbitHud } from "../../../examples/strange-orbit-port/art/hud";
 
@@ -421,7 +421,7 @@ function render(dt: number, live = false): void {
       : baseShake;
     runtime.update(shown, dt, renderTime, view, canvas.clientWidth / Math.max(1, canvas.clientHeight), combinedShake, ghostPose);
     orbitalV64?.update(shown, dt, canvas.clientWidth / Math.max(1, canvas.clientHeight));
-    comfort?.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight), runtime.riderInView(), shown.phase === "racing");
+    comfort?.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight), runtime.riderInView(), shown.phase === "racing", onOpeningStraight(shown.s));
     bars.sync();
     // Let the renderer retire checkpoint lights, exhaust and ribbon points.
     app.step(config.manual ? 0 : dt);

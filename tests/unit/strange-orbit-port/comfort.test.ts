@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { AuraCustomPostPass } from "@aura3d/engine";
 import { customPassFragmentSource } from "../../../packages/rendering/src/post/v2Stages";
-import { PHONE_HOLD, RIDE_SMEAR, RolledComfort, holdingPass } from "../../../apps/showcase-strange-orbit-port/src/art/comfort";
+import { OPENING, PHONE_HOLD, RIDE_SMEAR, RolledComfort, holdingPass, onOpeningStraight } from "../../../apps/showcase-strange-orbit-port/src/art/comfort";
 import { LONG_SMEAR, type ComfortHost } from "../../../examples/shared/motion-comfort";
+import { COURSE_LENGTH } from "../../../examples/strange-orbit-port/course";
 
 /** Drives the wrapper along +x at `speed` with the camera rolled by `roll` radians; returns the uniforms sent last. */
 function ride(roll: number, options: { speed?: number; drift?: number; bike?: { right: number; up: number; depth: number } } = {}) {
@@ -77,8 +78,8 @@ describe("Craterline motion fade on a rolling track", () => {
     expect(wgsl).toContain("fade = max(moving, u_comfort.hold.x * narrow * open);");
     // The smear follows the speed alone, and is the shared one in both shapes.
     for (const source of [glsl, wgsl!]) expect(source).toMatch(/seconds = min\(mix\(0\.100, 0\.020, narrow\) \* moving, mix\(0\.130, 0\.008, narrow\) \/ max\(speed, 0\.001\)\);/);
-    expect(Object.keys(mix.uniforms!)).toEqual(["u_move", "u_turn", "u_lens", "u_subject", "u_subjectReach", "u_hold"]);
-    expect(/struct Comfort \{([^}]+)\}/.exec(wgsl!)![1]!.match(/\w+(?=:)/g)).toEqual(["header", "travel", "turn", "lens", "subject", "reach", "hold"]);
+    expect(Object.keys(mix.uniforms!)).toEqual(["u_move", "u_turn", "u_lens", "u_subject", "u_subjectReach", "u_hold", "u_tight"]);
+    expect(/struct Comfort \{([^}]+)\}/.exec(wgsl!)![1]!.match(/\w+(?=:)/g)).toEqual(["header", "travel", "turn", "lens", "subject", "reach", "hold", "tight"]);
     const odd = { ...mix, fragment: { glsl: "void main() {}", wgsl: "x" } };
     expect(holdingPass(odd)).toBe(odd);
   });
@@ -92,6 +93,41 @@ describe("Craterline motion fade on a rolling track", () => {
       writeFileSync(join(dir, "mix.wgsl"), wgsl!);
       for (const [tool, file] of [["glslangValidator", "mix.frag"], ["naga", "mix.wgsl"]] as const) { const { status, stdout, stderr } = spawnSync(tool, [join(dir, file)], { encoding: "utf8" }); expect(status, stdout + stderr).toBe(0); }
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("tightens the limit along the start straight only, on every lap, and never in portrait", () => {
+    const lap = COURSE_LENGTH;
+    expect([-40, 0, 84, lap - 49, lap + 20, 3 * lap - 10].map(onOpeningStraight)).toEqual(Array(6).fill(true));
+    expect([86, 400, lap - 51, lap + 90].map(onOpeningStraight)).toEqual(Array(4).fill(false));
+    const run = (aspect: number, riding: boolean, opening: boolean): { tight: number[]; hold: number[] } => {
+      const tight: number[] = [], hold: number[] = [];
+      const comfort = new RolledComfort({
+        camera: { presented: () => ({ position: [0, 0, 0], target: [10, 0, 0], up: [0, 1, 0], roll: 0, fov: 64 }) as never },
+        post: { addPostPass: () => () => undefined, setPassUniform: (_pass, key, value) => { if (key === "u_tight") tight.push(value as number); if (key === "u_hold") hold.push(value as number); } }
+      });
+      for (let i = 0; i < 60; i++) comfort.update(1 / 60, aspect, null, riding, opening);
+      for (let i = 0; i < 60; i++) comfort.update(1 / 60, aspect, null, riding, false);
+      return { tight, hold };
+    };
+    const { tight } = run(16 / 9, true, true);
+    expect(tight.every((v, i) => i === 0 || Math.abs(v - tight[i - 1]!) < 0.05)).toBe(true);
+    expect(tight[Math.ceil(OPENING.seconds * 60)]).toBe(1);
+    expect(tight.at(-1)).toBe(0);
+    for (const [aspect, riding] of [[390 / 844, true], [0.99, true], [16 / 9, false]] as const) expect(Math.max(...run(aspect, riding, true).tight)).toBe(0);
+    expect(run(390 / 844, true, true).hold).toEqual(run(390 / 844, true, false).hold);
+  });
+
+  it("mixes the tighter limit in where the wide values stood, and nowhere else", () => {
+    const passes: AuraCustomPostPass[] = [];
+    new RolledComfort({ post: { addPostPass: (pass) => { passes.push(pass); return () => undefined; }, setPassUniform: () => undefined } });
+    const { glsl, wgsl } = passes.at(-1)!.fragment;
+    for (const [source, uniform] of [[glsl, "u_tight"], [wgsl!, "u_comfort.tight.x"]] as const) {
+      expect(source).toContain(`tight = ${uniform} * (1.0 - narrow);`);
+      expect(source).toContain("max(phone_fade, 0.600 * tight * open);");
+      // The step above, the step below, and the knee twice.
+      expect(source.match(/mix\(mix\([\d.]+, [\d.]+, tight\), [\d.]+, narrow\)/g)).toHaveLength(4);
+      for (const [wide, tighter, phone] of [["0.110", "0.050", "0.020"], ["0.160", "0.070", "0.030"], ["0.050", "0.015", "0.010"]]) expect(source).toContain(`mix(mix(${wide}, ${tighter}, tight), ${phone}, narrow)`);
+    }
   });
 
   it("releases every pass with the app", () => {

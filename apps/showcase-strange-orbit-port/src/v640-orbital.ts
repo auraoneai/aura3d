@@ -34,7 +34,7 @@ import { mainFrame } from "../../../examples/strange-orbit-port/track";
  * does, and beside the start straight they passed dark hills, lamps and rocks at the edge of the view as a flash (WCAG 2.3.1).
  * A portrait frame keeps 1: its picture is measured with them as they are.
  */
-export const WIDE_ICE_LIGHT = 0.6;
+export const WIDE_ICE_LIGHT = 0.4;
 export const iceLightFor = (aspect: number): number => (aspect < 1 ? 1 : WIDE_ICE_LIGHT);
 
 /** The engine's ice with one more uniform, `u_iceLight`. If its source no longer fits, it is used as it is (ice-rocks.test.ts notices). */
