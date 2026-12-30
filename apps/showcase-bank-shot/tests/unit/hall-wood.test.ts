@@ -7,7 +7,7 @@ import { createCustomShaderMaterial } from "../../../../packages/engine/src/agen
 import { globalShaderSource } from "../../../../packages/rendering/src/index";
 import { agxToneMapping } from "../../../../packages/rendering/src/post/ToneOperators";
 import { createNativeShaderSources } from "../../../../packages/rendering/src/WebGPUDevice";
-import { PORTRAIT_WOOD, vintageMahoganyWainscotShaderSpec } from "../../src/art/hallShaders";
+import { PORTRAIT_WOOD, WALL_BROWN, vintageMahoganyWainscotShaderSpec } from "../../src/art/hallShaders";
 
 type V = [number, number, number];
 const has = (tool: string): boolean => spawnSync(tool, ["--version"]).status === 0;
@@ -49,6 +49,23 @@ describe("bank shot wall wood on a phone", () => {
     }
     expect(numbers(sources[0]!)).toEqual(numbers(sources[1]!));
     expect(PORTRAIT_WOOD.full).toBeGreaterThan(390 / 844);
+  });
+
+  it("is a little browner in every frame at the same brightness, so a lit strip is less of a red step", () => {
+    const mahogany: V[] = [[0.068, 0.024, 0.012], [0.185, 0.066, 0.026], [0.285, 0.118, 0.046]], light: V = [0.6, 0.42, 0.22];
+    for (const source of sources) {
+      const tones = [...source.matchAll(/mahog(?:Dark|Rich|Gold) = vec3(?:<f32>)?\(([^)]+)\)/g)].map((m) => m[1]!.split(",").map(Number) as V);
+      expect(tones).toHaveLength(3);
+      tones.forEach((tone, i) => {
+        const was = mahogany[i]!, lit = (c: V): V => c.map((v, k) => v * light[k]!) as V;
+        expect(luma(tone)).toBeCloseTo(luma(was), 3);
+        expect(tone[0]).toBeGreaterThan(tone[1] * 1.8);
+        expect(tone[0]).toBeLessThan(was[0]);
+        if (i > 0) expect(redStep(lit(tone))).toBeLessThan(redStep(lit(was)) * 0.9);
+      });
+    }
+    // On the recorded widescreen clip 0.2 of the way left up to 0.15 of the window flashing in red, 0.4 under 0.05.
+    expect(WALL_BROWN).toBeGreaterThanOrEqual(0.4);
   });
 
   it("compiles in both shader languages as the engine builds them", () => {

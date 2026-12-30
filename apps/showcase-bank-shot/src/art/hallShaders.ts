@@ -52,11 +52,21 @@ struct BankVarying {
  * Flash safety on phones (WCAG 2.3.1). A portrait frame shows the wall large, and when the camera swings after a shot its lit
  * strips and dark panels cross the same pixels up to eight times a second. The grade turns lit mahogany into a saturated red,
  * the strictest flash there is. In portrait the wood therefore leans toward walnut brown at the same brightness; from a square
- * frame on nothing changes. `full` and `none` are frame widths over heights.
+ * frame on this adds nothing to `WALL_WOOD`. `full` and `none` are frame widths over heights.
  */
 export const PORTRAIT_WOOD = { brown: [1, 0.62, 0.4], share: 0.8, full: 0.75, none: 1 } as const;
 const f = (value: number): string => value.toFixed(4);
 const BROWN = PORTRAIT_WOOD.brown.map((v) => f(v / (0.2126 * PORTRAIT_WOOD.brown[0] + 0.7152 * PORTRAIT_WOOD.brown[1] + 0.0722 * PORTRAIT_WOOD.brown[2]))).join(", ");
+/**
+ * The wall's wood in every frame, linear. The lit strips between the dark panels swept past in widescreen too and flashed in saturated
+ * red (0.25 of the window at 640x360, the limit), so the mahogany leans `WALL_BROWN` of the way to walnut brown at the same brightness.
+ */
+export const WALL_BROWN = 0.4;
+const wallWood = (mahogany: readonly [number, number, number]): string => {
+  const light = 0.2126 * mahogany[0] + 0.7152 * mahogany[1] + 0.0722 * mahogany[2], brown = BROWN.split(", ").map(Number);
+  return mahogany.map((v, i) => f(v * (1 - WALL_BROWN) + brown[i]! * light * WALL_BROWN)).join(", ");
+};
+export const WALL_WOOD = { dark: wallWood([0.068, 0.024, 0.012]), rich: wallWood([0.185, 0.066, 0.026]), gold: wallWood([0.285, 0.118, 0.046]) } as const;
 const portraitWood = (vec3: string, projection: string): string =>
   `mix(wood, ${vec3}(${BROWN}) * dot(wood, ${vec3}(0.2126, 0.7152, 0.0722)), ${f(PORTRAIT_WOOD.share)} * (1.0 - smoothstep(${f(PORTRAIT_WOOD.full)}, ${f(PORTRAIT_WOOD.none)}, ${projection}[1][1] / ${projection}[0][0])))`;
 
@@ -114,9 +124,9 @@ void main() {
   float warp = bsNoise(vec2(along * 1.8, hFromFloor * 3.2)) * 2.4;
   float rings = 0.5 + 0.5 * sin((along * 11.0 + warp) * 3.14159265 + bsNoise(vec2(along * 5.0, hFromFloor * 14.0)) * 2.8);
   float pore = bsNoise(vec2(along * 46.0, hFromFloor * 9.0));
-  vec3 mahogDark = vec3(0.068, 0.024, 0.012);
-  vec3 mahogRich = vec3(0.185, 0.066, 0.026);
-  vec3 mahogGold = vec3(0.285, 0.118, 0.046);
+  vec3 mahogDark = vec3(${WALL_WOOD.dark});
+  vec3 mahogRich = vec3(${WALL_WOOD.rich});
+  vec3 mahogGold = vec3(${WALL_WOOD.gold});
   vec3 wood = mix(mahogDark, mahogRich, clamp(0.32 + rings * 0.52, 0.0, 1.0));
   wood = mix(wood, mahogGold, smoothstep(0.64, 0.96, rings) * 0.55) * (0.88 + 0.20 * pore);
   wood = ${portraitWood("vec3", "projectionMatrix")};
@@ -195,9 +205,9 @@ void main() {
   let warp = a3dValueNoise2(vec2<f32>(along * 1.8, hFromFloor * 3.2)) * 2.4;
   let rings = 0.5 + 0.5 * sin((along * 11.0 + warp) * 3.14159265 + a3dValueNoise2(vec2<f32>(along * 5.0, hFromFloor * 14.0)) * 2.8);
   let pore = a3dValueNoise2(vec2<f32>(along * 46.0, hFromFloor * 9.0));
-  let mahogDark = vec3<f32>(0.068, 0.024, 0.012);
-  let mahogRich = vec3<f32>(0.185, 0.066, 0.026);
-  let mahogGold = vec3<f32>(0.285, 0.118, 0.046);
+  let mahogDark = vec3<f32>(${WALL_WOOD.dark});
+  let mahogRich = vec3<f32>(${WALL_WOOD.rich});
+  let mahogGold = vec3<f32>(${WALL_WOOD.gold});
   var wood = mix(mahogDark, mahogRich, clamp(0.32 + rings * 0.52, 0.0, 1.0));
   wood = mix(wood, mahogGold, smoothstep(0.64, 0.96, rings) * 0.55) * (0.88 + 0.20 * pore);
   wood = ${portraitWood("vec3<f32>", "aura.u_projectionMatrix")};
