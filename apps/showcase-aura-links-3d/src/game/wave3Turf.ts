@@ -123,6 +123,20 @@ interface CachedBotanicalTree {
 
 const BOTANICAL_TREE_CACHE = new Map<string, CachedBotanicalTree>();
 
+/**
+ * Flash safety (WCAG 2.3.1): sunlight on the leaves of a course, as a share of the sun on its trunks. On St Auroras the chase camera flies
+ * low over the crowns; their sunlit leaves were over twice as bright as the gaps and the turf, and flickered past up to six times a second.
+ */
+export const LEAF_SUN: Partial<Record<CourseId, number>> = { stAuroras: 0.6 };
+
+/** The same leaf material with its sunlight scaled. Only a uniform changes, so it needs no other shader program. */
+function softerLeafSun(material: AuraMaterialSpec, share: number): AuraMaterialSpec {
+  const custom = material.custom, sun = custom?.uniforms?.u_sunColor;
+  if (!custom || share === 1 || typeof sun !== "object" || !("type" in sun) || sun.type !== "vec3") return material;
+  const [r, g, b] = sun.value as readonly [number, number, number];
+  return { ...material, custom: { ...custom, uniforms: { ...custom.uniforms, u_sunColor: { type: "vec3", value: [r * share, g * share, b * share] } } } };
+}
+
 function cachedBotanicalTree(
   courseId: CourseId,
   species: TreeSpecies,
@@ -169,7 +183,7 @@ function cachedBotanicalTree(
         indices: leaves.indices
       }),
       barkMat: built.materials.bark,
-      leafMat: built.materials.leaves,
+      leafMat: softerLeafSun(built.materials.leaves, distantHaze ? 1 : LEAF_SUN[courseId] ?? 1),
       height: Math.max(1.2, built.geometry.bounds.height)
     };
     BOTANICAL_TREE_CACHE.set(key, entry);
