@@ -250,6 +250,21 @@ void main() {
   outColor = vec4(haze(c, vWorld), alpha);
 }`;
 
+/**
+ * What a portrait frame keeps of the runway's light (WCAG 2.3.1). A phone shows the near runway over its whole width, and at every
+ * lane change the bright lane strips, side rails and landing rings sweep across the same pixels. `glow`: lane strips near the
+ * player, easing in over `from`..`to` (world z); `rails`: side rails; `effects`: landing rings and sparks. Full below the first
+ * of the `aspect` pair (width over height), and nothing changes from the second on. Crates, bars, gaps and the hopper keep theirs.
+ */
+export const PORTRAIT = { glow: 0.35, from: -14, to: -7, rails: 0.25, effects: 0.4, aspect: [0.75, 1] } as const;
+/** 1 on a phone held upright, 0 in any frame at least as wide as high. */
+export function portraitShare(aspect: number): number {
+  const t = Math.min(1, Math.max(0, (PORTRAIT.aspect[1] - aspect) / (PORTRAIT.aspect[1] - PORTRAIT.aspect[0])));
+  return t * t * (3 - 2 * t);
+}
+const portraitGlow = (uniform: string): string =>
+  `(1.0 - ${(1 - PORTRAIT.glow).toFixed(2)} * ${uniform} * smoothstep(${PORTRAIT.from.toFixed(1)}, ${PORTRAIT.to.toFixed(1)}, vWorld.z))`;
+
 /** Wet dark-glass Acrylic runway with embedded 3-lane 132 BPM LED equalizer spectrum & z=0 judgement bar. */
 const DECK_FRAGMENT = /* glsl */ `
 #include <a3d_ssr>
@@ -318,7 +333,7 @@ void main() {
   float centerSheen = exp(-pow(vWorld.x / 2.6, 2.0)) * smoothstep(6.0, -90.0, vWorld.z) * topMask;
   vec3 c = tileBase * (0.76 + 0.24 * N.y);
   c += vec3(0.08, 0.42, 0.72) * seam * (0.48 + 0.62 * deckPulse) * (1.0 - 0.75 * nearDeck);
-  c += subGlassEq;
+  c += subGlassEq * ${portraitGlow("uPortrait")};
   c += vec3(0.110, 0.046, 0.392) * laneLine;
   c += railCol * railReflect * (0.30 + 0.38 * deckPulse);
   c += vec3(0.18, 0.44, 0.78) * centerSheen * 0.24;
@@ -630,8 +645,9 @@ export const stageLitSpec = (o: LitOptions): CustomSpec => ({
 
 export const deckRunwaySpec = (o: { readonly haze: Haze; readonly tiles: readonly [Rgb, Rgb] }): CustomSpec => ({
   glsl: { vertex: TONELESS_LIT_VERTEX, fragment: DECK_FRAGMENT },
-  wgsl: { vertex: TONELESS_LIT_VERTEX_WGSL, fragment: DECK_FRAGMENT_WGSL },
+  wgsl: { vertex: TONELESS_LIT_VERTEX_WGSL, fragment: DECK_FRAGMENT_WGSL.replace("c + subGlassEq;", `c + subGlassEq * ${portraitGlow("aura.u_uPortrait")};`) },
   uniforms: {
+    uPortrait: f32(0),
     emissive: color3([0, 0, 0]),
     uTileA: color3(o.tiles[0]),
     uTileB: color3(o.tiles[1]),

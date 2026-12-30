@@ -5,10 +5,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDevice";
+import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes";
 import { flashFor } from "../../../apps/showcase-beat-hopper/src/fx";
 import { LOOK } from "../../../apps/showcase-beat-hopper/src/look";
 import { PASS_FOLD, STRIPE_PASS, allProgramSpecs, buildWorld, passFoldStep } from "../../../apps/showcase-beat-hopper/src/world";
-import { jumpRimSpec, laneDashSpec } from "../../../apps/showcase-beat-hopper/src/stage-shaders";
+import { PORTRAIT, jumpRimSpec, laneDashSpec, portraitShare } from "../../../apps/showcase-beat-hopper/src/stage-shaders";
 import { ALL_LANES, BeatHopperSim, CONFIG, IDLE, type ObstacleType } from "../../../apps/showcase-beat-hopper/src/sim";
 
 /**
@@ -107,6 +108,53 @@ describe("beat-hopper flash safety", () => {
       expect(Number(base)).toBeLessThan(0.8);
       expect(Number(beat)).toBeLessThan(0.3);
     }
+  });
+
+  it("dims the near glow, side rails and landing effects on an upright phone only, and restores every value when it turns", () => {
+    for (const wide of [1, 4 / 3, 16 / 9]) expect(portraitShare(wide)).toBe(0);
+    expect(portraitShare(390 / 844)).toBe(1);
+    const deck = spec("deck"), factor = /subGlassEq \* \(1\.0 - 0\.65 \* (?:aura\.u_)?uPortrait \* smoothstep\(-14\.0, -7\.0, vWorld\.z\)\)/;
+    for (const src of [deck.glsl!.fragment, deck.wgsl!.fragment]) expect(src).toMatch(factor);
+    expect(deck.uniforms!.uPortrait).toMatchObject({ value: 0 });
+
+    const sim = new BeatHopperSim(7), world = buildWorld({ sim, aspect: 16 / 9 }), writes: [string, string, unknown][] = [];
+    const LIGHT = new Set(["uPortrait", "u_bioVein", "uGain", "baseColor", "emissive-intensity"]);
+    const handle = (id: string): unknown => new Proxy({}, {
+      get: (_, key) => key === "then" ? undefined
+        : key === "setUniform" ? (name: string, value: unknown) => { if (LIGHT.has(name)) writes.push([id, name, value]); return handle(id); }
+          : key === "setEmissive" ? (_color: string, value: number) => { writes.push([id, "emissive-intensity", value]); return handle(id); }
+            : () => handle(id)
+    });
+    const live = world.bind({ nodes: { require: handle, get: handle }, camera: { setPose: () => undefined } } as never);
+    sim.advance({ ...IDLE, start: true });
+    for (let i = 0; i < 120; i++) { sim.advance(IDLE); live.update(sim, 16 / 9); }
+    expect(writes, "a wide frame keeps the authored light").toEqual([]);
+
+    live.update(sim, 390 / 844);
+    live.update(sim, 390 / 844);
+    const upright = new Map(writes.map(([id, name, value]) => [`${id}.${name}`, value]));
+    expect(writes).toHaveLength(upright.size);
+    expect([...upright.keys()].sort()).toEqual(["bh-bio-rail-l.u_bioVein", "bh-bio-rail-r.u_bioVein", "deck.uPortrait", "particles.baseColor", "rails-cyan-guide.emissive-intensity", "rings.baseColor", "vfx-ripples.uGain", "vfx-sparks.uGain"]);
+    writes.length = 0;
+    live.update(sim, 16 / 9);
+
+    // Turning back writes exactly what the scene was authored with.
+    type N = { readonly runtime?: { readonly id?: string }; readonly children?: readonly N[]; readonly material?: { readonly emissiveIntensity?: number; readonly custom?: { readonly uniforms?: Record<string, { readonly value: number | number[] }> } } };
+    const authored = new Map<string, N>(), visit = (n: N): void => { if (n.runtime?.id) authored.set(n.runtime.id, n); n.children?.forEach(visit); };
+    (world.scene.toJSON().nodes as unknown as N[]).forEach(visit);
+    expect(writes).toHaveLength(8);
+    for (const [id, name, value] of writes) {
+      const { material } = authored.get(id)!, before = name === "emissive-intensity" ? material!.emissiveIntensity! : material!.custom!.uniforms![name]!.value;
+      const list = (v: unknown): number[] => (Array.isArray(v) ? v : [v]) as number[], dim = list(upright.get(`${id}.${name}`));
+      list(value).forEach((v, k) => {
+        expect(v, `${id}.${name}`).toBeCloseTo(list(before)[k]!, 6);
+        if (name !== "uPortrait") expect(dim[k]!).toBeCloseTo(v * (/rail/.test(id) ? PORTRAIT.rails : PORTRAIT.effects), 6);
+      });
+    }
+    // The engine's own handles accept these writes on the nested rail nodes.
+    const registry = createAuraRuntimeNodeRegistry(world.scene.toJSON() as never);
+    expect(() => registry.require("rails-cyan-guide").setEmissive!("#00f2ff", 0.5)).not.toThrow();
+    expect(() => registry.require("bh-bio-rail-l").setUniform!("u_bioVein", [0, 0.2, 0.2])).not.toThrow();
   });
 
   const naga = spawnSync("naga", ["--version"]).status === 0;

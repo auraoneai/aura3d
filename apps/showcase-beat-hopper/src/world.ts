@@ -38,13 +38,13 @@ import { addDressing, bindDressing } from "./dressing";
 import {
   EQ_HARMONIC_BANDS,
   buildEqualizerTowerBanks,
-  buildRunwayRailsNode,
+  RAIL_GUIDE_GLOW, buildRunwayRailsNode,
   createJudgementThresholdGateNode,
   sculptBeatPadFrameMesh,
   sculptBeatPadGlassMesh
 } from "./art/proceduralModels";
 import {
-  deckRunwaySpec, flipbookBurstSpec, gapChasmSpec, glowSpec, heroSpec, jumpRimSpec, laneDashSpec, ringShockwaveSpec,
+  PORTRAIT, deckRunwaySpec, flipbookBurstSpec, gapChasmSpec, glowSpec, heroSpec, jumpRimSpec, laneDashSpec, portraitShare, ringShockwaveSpec,
   stageLitSpec, stageSkySpec, type Haze
 } from "./stage-shaders";
 
@@ -64,6 +64,8 @@ const SKY_RADIUS = 360;
 /** Beat stripes light the way to the judgement line and ease to the near deck's glow behind it (m past the line, tone). */
 export const STRIPE_PASS = { from: 0.1, to: 1.2, tone: 0.2 } as const;
 const SHOCK_TINT = 0.5;
+/** Gains of the additive landing effects; a portrait frame scales them by `PORTRAIT.effects`. */
+const RING_GAIN = 0.62, RIPPLE_GAIN = 0.9, SPARK_GAIN = 1.3;
 /**
  * Passed crates, bars and towers close sideways to nothing just behind the judgement line (m past it). Left standing, their
  * dark faces, lit shelves and caps swept down over the bright runway in front of the camera, a row a beat (WCAG 2.3.1).
@@ -563,9 +565,9 @@ export function buildWorld(_options: WorldOptions): World {
   builder.add(
     group("bh-bio-rails", [
       primitives.box({ name: "bh-bio-rail-l", size: [0.22, 0.14, trackLen], material: bioRailMat, castShadow: false, receiveShadow: false })
-        .position(-(ROAD_WIDTH / 2 + 0.44), 0.08, deckZ),
+        .position(-(ROAD_WIDTH / 2 + 0.44), 0.08, deckZ).runtime({ id: "bh-bio-rail-l" }),
       primitives.box({ name: "bh-bio-rail-r", size: [0.22, 0.14, trackLen], material: bioRailMat, castShadow: false, receiveShadow: false })
-        .position(ROAD_WIDTH / 2 + 0.44, 0.08, deckZ)
+        .position(ROAD_WIDTH / 2 + 0.44, 0.08, deckZ).runtime({ id: "bh-bio-rail-r" })
     ]).runtime({ id: "bh-bio-rails" })
   );
 
@@ -926,13 +928,13 @@ export function buildWorld(_options: WorldOptions): World {
 
   /* Concentric beat rings + `createFlipbookAtlas("ripple")` & `createFlipbookAtlas("sparks")` sprite-sheet bursts + 3D sparks */
   const rings = new Batch(ringMesh(0.76, 1.04, 36), CONFIG.POOL_RINGS, linear(LOOK.perfect), CORRIDOR_BOUNDS);
-  addBatchCustom("rings", rings, ringShockwaveSpec([0.62, 0.62, 0.62]));
+  addBatchCustom("rings", rings, ringShockwaveSpec([RING_GAIN, RING_GAIN, RING_GAIN]));
 
   const rippleCards = new Batch(flatQuadXZMesh(1), POOL_RIPPLES, [0, 0, 0], CORRIDOR_BOUNDS);
-  addBatchCustom("vfx-ripples", rippleCards, flipbookBurstSpec(rippleAtlas(), 0.9));
+  addBatchCustom("vfx-ripples", rippleCards, flipbookBurstSpec(rippleAtlas(), RIPPLE_GAIN));
 
   const sparkCards = new Batch(uprightQuadXYMesh(1), POOL_SPARK_CARDS, [0, 0, 0], CORRIDOR_BOUNDS);
-  addBatchCustom("vfx-sparks", sparkCards, flipbookBurstSpec(sparksAtlas(), 1.3));
+  addBatchCustom("vfx-sparks", sparkCards, flipbookBurstSpec(sparksAtlas(), SPARK_GAIN));
 
   // 5.7.0 live-texture `effects.flipbook({ texture })` emitters for PERFECT gold bursts & shockwave ripples.
   builder.add(
@@ -1074,9 +1076,24 @@ export function buildWorld(_options: WorldOptions): World {
       let perfectFbTimer = 0;
       let bhShockActive = false;
       let lastComboSign = "132 BPM - 1X";
+      let portrait = 0, effectGain = 1;
+      const railVein = linear("#00f2ff");
+      /** Portrait frames only: a wide frame never gets here, so it keeps every authored value. */
+      const lightFor = (share: number): void => {
+        portrait = share;
+        effectGain = 1 - (1 - PORTRAIT.effects) * share;
+        const rail = 1 - (1 - PORTRAIT.rails) * share, ring = RING_GAIN * effectGain;
+        node("deck").setUniform?.("uPortrait", share);
+        for (const id of ["bh-bio-rail-l", "bh-bio-rail-r"]) node(id).setUniform?.("u_bioVein", [railVein[0] * rail, railVein[1] * rail, railVein[2] * rail]);
+        node("rails-cyan-guide").setEmissive?.("#00f2ff", RAIL_GUIDE_GLOW * rail);
+        node("rings").setUniform?.("baseColor", [ring, ring, ring]);
+        node("vfx-ripples").setUniform?.("uGain", RIPPLE_GAIN * effectGain);
+        node("vfx-sparks").setUniform?.("uGain", SPARK_GAIN * effectGain);
+        node("particles").setUniform?.("baseColor", [effectGain, effectGain, effectGain]);
+      };
       const triggerRhythmShockwave = (ox: number, oy: number, hexColor: string, isReduced: boolean): void => {
         if (isReduced) return;
-        const [r, g, b] = linear(hexColor).map((c) => c * SHOCK_TINT) as [number, number, number];
+        const [r, g, b] = linear(hexColor).map((c) => c * SHOCK_TINT * effectGain) as [number, number, number];
         rhythmShockwave.trigger([ox, oy, 0]);
         bhShockActive = true;
         const h = app.nodes.get("bh-rhythm-shockwave");
@@ -1177,6 +1194,8 @@ export function buildWorld(_options: WorldOptions): World {
         const isBigJump = pose === "air" && Boolean(shown?.bigJump ?? o.bigJump);
         px = shown?.x ?? o.laneOffset;
         const reduced = view.reducedMotion === true;
+        const share = portraitShare(aspect);
+        if (share !== portrait) lightFor(share);
         if (t < lastT) {
           for (const r of ringPool) r.alive = false;
           for (const p of parts) p.alive = false;
@@ -1560,7 +1579,8 @@ export function buildWorld(_options: WorldOptions): World {
             spawnFlipSparks(4, LOOK.perfect, 0.9 + y, 1.9);
             burst(16, LOOK.perfect, 0.8 + y, 3.2);
             triggerRhythmShockwave(px, 0.14, LOOK.perfect, reduced);
-            if (!reduced) {
+            // The extra flipbook pair doubles the burst above; portrait leaves it out.
+            if (!reduced && portrait === 0) {
               perfectFbTimer = 0.45;
               node("bh-perfect-ripple-fb").setVisible(true).setPosition(px, 0.14, 0).setScale(1.1);
               node("bh-perfect-sparks-fb").setVisible(true).setPosition(px, 0.95 + y, 0.12).setScale(1.0);

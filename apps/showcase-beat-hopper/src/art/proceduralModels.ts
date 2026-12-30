@@ -3383,6 +3383,9 @@ export function sculptTrackTrestlePylonMesh(floorY: number): ColoredMeshData {
 
 export const EQ_HARMONIC_BANDS = 5;
 
+/** Emissive intensity of the cyan guide strips (`instNeonCyan`). */
+export const RAIL_GUIDE_GLOW = 1.9;
+
 /**
  * Hardware-instanced multi-color synthwave runway side rails flanking the obsidian highway:
  * dark charcoal bumper housings + crisp electric-cyan (`#00f2ff`) inner guide strips +
@@ -3423,7 +3426,7 @@ export function buildRunwayRailsNode(
       ],
       castShadow: false,
       receiveShadow: false
-    }),
+    }).runtime({ id: "rails-cyan-guide" }),
     instances.custom(mergeRawMeshes([outerGoldStrip]), {
       name: "rails-gold-trim",
       material: mats.instNeonGold,
