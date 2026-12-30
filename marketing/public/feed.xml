@@ -11,6 +11,13 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
+    <title>Serpentine Sky Run | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/serpentine-sky-run/</id>
+    <link href="https://auraone.ai/aura3d/games/serpentine-sky-run/" rel="alternate" type="text/html" />
+    <updated>2026-12-30T00:00:00Z</updated>
+    <summary>Follow a twisting road through the sky. Boost through the straights and keep your footing as the track rolls. A free browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
     <title>Aura Hoops 3D | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/aura-hoops-3d/</id>
     <link href="https://auraone.ai/aura3d/games/aura-hoops-3d/" rel="alternate" type="text/html" />
@@ -86,13 +93,6 @@
     <link href="https://auraone.ai/aura3d/games/ion-circuit/" rel="alternate" type="text/html" />
     <updated>2026-12-30T00:00:00Z</updated>
     <summary>Chase a better solo time through the Vesper canyon. Trade heat for speed and leave room to cool down. A free browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Serpentine Sky Run | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/serpentine-sky-run/</id>
-    <link href="https://auraone.ai/aura3d/games/serpentine-sky-run/" rel="alternate" type="text/html" />
-    <updated>2026-12-30T00:00:00Z</updated>
-    <summary>Follow a twisting road through the sky. Boost through the straights and keep your footing as the track rolls. A free browser game built with Aura3D.</summary>
   </entry>
   <entry>
     <title>Cross Hop | Making the Aura3D game</title>
