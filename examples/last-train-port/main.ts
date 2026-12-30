@@ -422,7 +422,7 @@ function render(live = false): void {
   const frameDt = lastRenderMs === null ? 0 : Math.max(0, Math.min(0.1, (nowMs - lastRenderMs) / 1000));
   lastRenderMs = nowMs;
   if (!freshFrame) { freshFrame = true; queueMicrotask(() => { freshFrame = false; }); }
-  runtime.update(live ? viewOf(sim, presenter.present(loop, true)) : sim, seconds, { orbit: titleMode, reducedMotion: reducedMotion() });
+  runtime.update(live ? viewOf(sim, presenter.present(loop, true)) : sim, seconds, { orbit: titleMode, reducedMotion: reducedMotion(), aspect: canvas.clientWidth / Math.max(1, canvas.clientHeight) });
   if (LAB_ASYNC_FRAMES) asyncFrame = app.stepAsync(frameDt).catch(reportAsyncFrameError).finally(() => { asyncFrame = null; });
   else app.step(frameDt);
 }

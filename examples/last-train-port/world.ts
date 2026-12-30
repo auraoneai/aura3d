@@ -222,8 +222,8 @@ export interface World {
   bind(app: AuraApp, data: SimData, startNight?: boolean): WorldRuntime;
 }
 export interface WorldRuntime {
-  /** `orbit` swings the camera slowly around the tram (title screen) instead of chasing it; `reducedMotion` holds the title camera still and drops the dock sway. */
-  update(sim: SimState, seconds: number, options?: { readonly orbit?: boolean; readonly reducedMotion?: boolean }): void;
+  /** `orbit` swings the camera slowly around the tram (title screen) instead of chasing it; `reducedMotion` holds the title camera still and drops the dock sway; `aspect` is the frame's width over height (16:9 when left out). */
+  update(sim: SimState, seconds: number, options?: { readonly orbit?: boolean; readonly reducedMotion?: boolean; readonly aspect?: number }): void;
   readonly nodeCount: number;
   readonly camera: { eye: V3; target: V3 };
   /** The band scene on screen (`null` under `?look=original`) and how many scene swaps happened while en route (LT-01: 0). */
@@ -242,6 +242,14 @@ export interface WorldRuntime {
   /** Starts progressive background streaming of Tier-1 deferred GLB batches after Frame 1 lifts `#loading`. */
   startTier1Streaming?(): void;
 }
+
+/**
+ * The track bed (band look). On a phone held upright the track fills the bottom of the frame, and the dark sleepers running past
+ * on the pale bed changed every spot there about seven times a second (flash safety, WCAG 2.3.1). There the bed has 0.65 of the
+ * light, so a sleeper is a smaller step; it stays lighter than the sleepers, so the track still reads.
+ */
+export const TRACK_BED = { wide: "#6d6255", portrait: "#595045", roughness: 0.88 } as const;
+export const trackBedColor = (aspect: number): string => (aspect < 1 ? TRACK_BED.portrait : TRACK_BED.wide);
 
 /** Sun and moon rig directions (the directional lights are re-aimed, not toggled). */
 const SUN_DAY: V3 = [340, 330, 210];
@@ -603,7 +611,7 @@ function buildScene(data: SimData, look: SceneLook, tex: TownTextures | null, in
   const cast = row !== null;
   if (row) {
     // Phase 3 (4.7.1) + WP-24 + 6.2.1: outward-facing bed and lathe-burnished steel rails catching SSR + sodium lamp reflections
-    b.add(geometry.custom(routeTrack.bed, { name: "track-bed", material: pbr("#6d6255", 0.88), castShadow: false, receiveShadow: true }));
+    b.add(geometry.custom(routeTrack.bed, { name: "track-bed", material: pbr(TRACK_BED.wide, TRACK_BED.roughness), castShadow: false, receiveShadow: true }).runtime({ id: "track-bed" }));
     b.add(geometry.custom(routeTrack.rails, { name: "track-rails", material: unnamed(material.turnedMetal({ color: "#d8e0e8", roughness: 0.18, anisotropy: 0.88, envMapIntensity: 1.15 })), castShadow: false, receiveShadow: true }));
     b.add(primitives.box({ name: "sleepers", size: [2.7, 0.14, 0.3], instances: routeTrack.sleepersBand, material: pbr("#4f3b2b", 0.86), castShadow: false }));
   } else {
@@ -1218,6 +1226,7 @@ function bindRuntime(
   let prevSpeed = 0;
   let flashUntil = -1, flashOn = false;
   let platformsWet = false;
+  let shownBed: string = TRACK_BED.wide;
   /* GU47 LT-16: arrival rail, departure trackside, finale crane (band look only; ?shots=0 turns them off) */
   const shots = new ShotDirector(look === "bands" && QUERY.get("shots") !== "0");
   /* QA crops (E-I capture): the camera pose on screen, the pool town and the headlamp of the last update */
@@ -1235,7 +1244,7 @@ function bindRuntime(
     setTimeout(() => { sceneFor(band); }, 0);
   };
 
-  function update(sim: SimState, seconds: number, options: { readonly orbit?: boolean; readonly reducedMotion?: boolean } = {}): void {
+  function update(sim: SimState, seconds: number, options: { readonly orbit?: boolean; readonly reducedMotion?: boolean; readonly aspect?: number } = {}): void {
     const dt = Math.max(0, Math.min(0.1, seconds - lastSeconds));
     lastSeconds = seconds;
     /* day / night (?look=original) or bands A-E: the lighting rig differs per scene, so the app swaps scenes (node ids are identical); the sky and clouds blend smoothly */
@@ -1255,7 +1264,7 @@ function bindRuntime(
         app.setScene(sceneFor(wanted));
         rebindSceneHandles();
         lightTown = -1;
-        platformsWet = false; lastLanternCount = -1; flashOn = false;
+        platformsWet = false; shownBed = TRACK_BED.wide; lastLanternCount = -1; flashOn = false;
       }
       forceSwap = false;
       if (!PINNED_BAND) prefetch(bandFor((sim.leg + 1) % towns.length, sim.timeOfDay));
@@ -1551,6 +1560,11 @@ function bindRuntime(
       platformsWet = raining;
       const dampRough = BANDS[shownBand].practicals.platformPoint > 0 ? 0.24 : 0.34;
       node("platforms").setMaterial(material.pbr({ color: raining ? "#b9b2a2" : "#cfc5b0", roughness: raining ? 0.16 : dampRough }));
+    }
+    const bed = trackBedColor(options.aspect ?? 16 / 9);
+    if (shownBand !== null && bed !== shownBed) {
+      shownBed = bed;
+      node("track-bed").setMaterial(pbr(bed, TRACK_BED.roughness));
     }
     const amount = rainActive || snowing ? 1 : 0;
     // In clear weather the rain and snow buffers are uploaded once with every fade at 0, then left alone (E-04).
