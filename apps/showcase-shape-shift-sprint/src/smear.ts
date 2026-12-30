@@ -34,13 +34,15 @@ const ramp = (a: number, b: number, v: number): number => Math.max(0, Math.min(1
 /**
  * The outlines the player has to read: the three shapes of the next wall. The smear and its brightness limit washed them out. The
  * area is a thin slice at the depth of the wall, and ends before the pillars, so everything round it stays smeared.
+ * In a portrait frame the slice is half as deep: it also left the road at the foot of the wall sharp, a bright strip that came and
+ * went with every wall (WCAG 2.3.1).
  */
-export function wallSubject(rows: readonly { readonly z: number; readonly resolved: boolean }[], runnerZ: number): ComfortSubject | null {
+export function wallSubject(rows: readonly { readonly z: number; readonly resolved: boolean }[], runnerZ: number, portrait = false): ComfortSubject | null {
   let z = -Infinity;
   for (const row of rows) if (!row.resolved && row.z - runnerZ < WALL_SHARP[3]) z = Math.max(z, row.z - runnerZ);
   const open = ramp(WALL_SHARP[0], WALL_SHARP[1], z) * (1 - ramp(WALL_SHARP[2], WALL_SHARP[3], z));
   if (open <= 0) return null;
   // Fully sharp up to 0.75 of the ellipse and 0.7 of the depth: all three shapes, corner to corner. Pushed back in depth, it fades evenly.
-  const halfDepth = 1.6;
+  const halfDepth = portrait ? 0.8 : 1.6;
   return { x: 0, y: WALL_DIMS.openingCenterY, z: runnerZ + z + WALL_DIMS.thickness / 2 - (1 - open) * halfDepth, halfWidth: 4.6, halfHeight: 3, halfDepth };
 }

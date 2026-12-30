@@ -13,8 +13,8 @@ import { sprintFilm } from "./sprintFilm";
  */
 const smooth = (a: number, b: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** The sharp areas of a frame; what the game itself uses unless a test gives another. */
-export type AreasOf = (runner: ComfortSubject, sim: ShapeShiftSim) => readonly ComfortSubject[];
-const played: AreasOf = (runner, sim) => { const wall = wallSubject(sim.rows, sim.player.z); return wall ? [runner, wall] : [runner]; };
+export type AreasOf = (runner: ComfortSubject, sim: ShapeShiftSim, portrait: boolean) => readonly ComfortSubject[];
+const played: AreasOf = (runner, sim, portrait) => { const wall = wallSubject(sim.rows, sim.player.z, portrait); return wall ? [runner, wall] : [runner]; };
 interface Inside { rgb: Float32Array; depth: Float32Array; pose: ComfortPose & { up: number[] }; draw(mesh: unknown, m: ArrayLike<number>, paint: Paint, base: readonly number[], instance: null, view: unknown): void }
 
 const BOX = (() => {
@@ -62,7 +62,7 @@ export function smearFilm(options: { readonly areas?: AreasOf; readonly seconds:
     // as in main.ts: the area is worked out with the camera of the frame before
     pose ??= { position: [...now.position], target: [...now.target], fov: now.fov };
     const runner = sharpSubject(h, false);
-    comfort.update(1 / 60, W / H, (options.areas ?? played)(runner, sim), [0, 0, -sim.o.speed]);
+    comfort.update(1 / 60, W / H, (options.areas ?? played)(runner, sim, W < H), [0, 0, -sim.o.speed]);
     pose = { position: [...now.position], target: [...now.target], fov: now.fov };
     const { move, turn, lens, subject, subjectReach, second, secondReach } = comfort.uniforms, z = (i: number): number => Math.min(400, Math.max(0.2, depth[i]!));
     const inside = (at: readonly number[], depths: readonly number[], x: number, y: number, d: number): number => (1 - smooth(0.75, 1, Math.hypot((x - at[0]!) / Math.max(at[2]!, 1e-4), (y - at[1]!) / Math.max(at[3]!, 1e-4)))) * (1 - smooth(0.7, 1, Math.abs(d - depths[0]!) / Math.max(depths[1]!, 1e-4)));

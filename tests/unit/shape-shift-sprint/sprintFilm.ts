@@ -3,6 +3,7 @@ import { AUTOPLAY_PILOT, Autopilot } from "../../../apps/showcase-shape-shift-sp
 import { ChaseCamera, shownOf, viewOf } from "../../../apps/showcase-shape-shift-sprint/src/presentation";
 import { CONFIG, ShapeShiftSim } from "../../../apps/showcase-shape-shift-sprint/src/sim";
 import { buildWorld } from "../../../apps/showcase-shape-shift-sprint/src/world";
+import { WALL_LINEAR } from "../../../apps/showcase-shape-shift-sprint/src/look";
 import { WALL_FADE } from "../../../apps/showcase-shape-shift-sprint/src/scenery";
 import { BREAKS_NODE } from "../../../apps/showcase-shape-shift-sprint/src/breaks";
 import { ROAD_DIMS, WALL_DIMS, WALL_HOLE_RADIUS } from "../../../apps/showcase-shape-shift-sprint/src/meshes";
@@ -41,7 +42,9 @@ export function sprintFilm(options: { readonly size?: readonly [number, number];
   const sim = new ShapeShiftSim(options.seed ?? 7), pilot = new Autopilot(AUTOPLAY_PILOT), rig = new ChaseCamera(), impact = createImpactRig({ reducedMotion: false });
   const [width, height] = options.size ?? [320, 180], aspect = width / height;
   const world = buildWorld({ sim, aspect } as never);
-  const film = new GameFilm(world.scene.toJSON() as never, { paints: (options.paints ?? PAINTS).map(([id, paint]) => [id, (at) => { const c = paint(at), k = options.bright ?? 1; return c && [c[0] * k, c[1] * k, c[2] * k, c[3]]; }] as const), background: () => [0.46, 0.58, 0.72], without: options.without, size: [width, height], blockShadow: ["wall-breaks", -0.45, -0.68, 0.22] });
+  // The wall's shader mixes its colour with frost and sheen: a colour of 0.85 shows as 0.91 of the brightness.
+  const dimmed = (): number => { const base = film.nodes.get("walls")?.uniforms["baseColor"] as readonly number[] | undefined; return base ? 1 - 0.6 * (1 - base[0]! / WALL_LINEAR[0]) : 1; };
+  const film: GameFilm = new GameFilm(world.scene.toJSON() as never, { paints: (options.paints ?? PAINTS).map(([id, paint]) => [id, (at) => { const c = paint(at), k = (options.bright ?? 1) * (id === "walls" ? dimmed() : 1); return c && [c[0] * k, c[1] * k, c[2] * k, c[3]]; }] as const), background: () => [0.46, 0.58, 0.72], without: options.without, size: [width, height], blockShadow: ["wall-breaks", -0.45, -0.68, 0.22] });
   const runtime = world.bind(film.app);
   runtime.update(sim, aspect);
   runtime.warm(false);

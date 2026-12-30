@@ -44,6 +44,7 @@ import {
   PILLAR_COUNT,
   PILLAR_SPACING,
   PILLAR_STEP,
+  PORTRAIT_CALM,
   SCENERY,
   SKIRT_DIMS,
   bubbleShieldSpec,
@@ -919,7 +920,17 @@ export function buildWorld(options: WorldOptions): World {
         particleShown[i] = true;
       }
 
+      let calmPortrait = false;
+      /** `PORTRAIT_CALM.wall` on a phone held upright, uploaded only when the frame turns. The islands' shader sees the shape itself. */
+      function calmWalls(portrait: boolean): void {
+        if (portrait === calmPortrait) return;
+        calmPortrait = portrait;
+        const wall = portrait ? PORTRAIT_CALM.wall : 1;
+        node("walls").setUniform?.("baseColor", [WALL_LINEAR[0] * wall, WALL_LINEAR[1] * wall, WALL_LINEAR[2] * wall]);
+      }
+
       function update(simNow: ShapeShiftSim, aspect: number, view: WorldView = {}): void {
+        calmWalls(aspect < 1);
         const o = simNow.o;
         const elapsed = simNow.elapsed;
         const scroll = simNow.scroll;

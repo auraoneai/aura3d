@@ -192,7 +192,7 @@ function render(live = false, frameSeconds = 0): void {
     });
     const hero = viewSim.player;
     comfortTravel[2] = sim.o.phase === "playing" ? -sim.o.speed : 0;
-    const runner = sharpSubject(hero, sim.o.phase === "splash"), wall = wallSubject(viewSim.rows, hero.z);
+    const runner = sharpSubject(hero, sim.o.phase === "splash"), wall = wallSubject(viewSim.rows, hero.z, canvas.clientWidth < canvas.clientHeight);
     comfort?.update(frameSeconds, canvas.clientWidth / Math.max(1, canvas.clientHeight), wall ? [runner, wall] : [runner], comfortTravel);
     app.step(0);
   } catch (error) {
