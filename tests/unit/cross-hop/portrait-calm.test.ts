@@ -10,7 +10,7 @@ import { injectPortableBindings } from "../../../packages/rendering/src/WebGPUDe
 import { lavaMagmaMaterial, neonBuildingParallaxMaterial } from "../../../apps/showcase-cross-hop/src/game/surfaceShaders";
 import { bindApp, buildScene, lane, setLookMode, startRun, st, syncVisuals } from "../../../apps/showcase-cross-hop/src/game/core";
 import { luminance, moverTint } from "../../../apps/showcase-cross-hop/src/game/laneContrast";
-import { CRITTER_ALBEDO, CRITTER_CALM, CritterCalm, FAR_GLOW, FAR_PAINT, SPLASH_SHARE, critterCalm, farGlow, farMoverTint, farPaint, isPortrait, towerCalm } from "../../../apps/showcase-cross-hop/src/game/portraitCalm";
+import { CONTACT_SHADE, CRITTER_ALBEDO, CRITTER_CALM, CritterCalm, FAR_GLOW, FAR_PAINT, SPLASH_SHARE, critterCalm, farGlow, farMoverTint, farPaint, isPortrait, towerCalm } from "../../../apps/showcase-cross-hop/src/game/portraitCalm";
 import { LANE_D, THEMES } from "../../../apps/showcase-cross-hop/src/game/themes";
 
 /**
@@ -42,28 +42,72 @@ describe("cross-hop on an upright screen", () => {
     expect([390 / 844, 768 / 1024, 1, 4 / 3, 16 / 9].map(isPortrait)).toEqual([true, true, false, false, false]);
   });
 
-  it("calms every critter to about the same: a third of the frog's texture, an even glow, brighter by day", () => {
-    for (const theme of THEMES) for (const [asset, albedo] of Object.entries(CRITTER_ALBEDO)) {
-      const [o] = critterCalm(asset, luminance(theme.palette.meadow)) as [{ color: string; emissive: string }];
-      const texture = luminance(o.color) * albedo, glow = luminance(o.emissive);
-      expect(texture, asset).toBeLessThan(CRITTER_CALM.keep * CRITTER_ALBEDO.hop! * 1.02);
-      expect(glow, asset).toBeGreaterThan(texture); // so light and dark parts stay close together
-      expect(glow, asset).toBeLessThan(0.16);
-      // still its own colours: the texture is scaled, never replaced
-      expect(texture, asset).toBeGreaterThan(0.05);
+  it("keeps the frog solid: his own texture, only scaled, with no glow over it", () => {
+    // An even glow with a third of the texture passed the flash check, but on a real phone the frog looked pale and see-through.
+    const channel = (color: string, i: number): number => { const v = parseInt(color.slice(1 + i * 2, 3 + i * 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    for (const theme of THEMES) for (const asset of Object.keys(CRITTER_ALBEDO)) {
+      const [o] = critterCalm(asset, luminance(theme.palette.meadow));
+      expect(Object.keys(o!), asset).toEqual(["color"]); // no emissive, rim or replaced colour
     }
-    const night = critterCalm("hop", 0.09) as readonly { emissive: string }[], day = critterCalm("hop", 0.33) as readonly { emissive: string }[];
-    expect(luminance(day[0]!.emissive)).toBeGreaterThan(luminance(night[0]!.emissive) * 1.3);
+    for (const theme of THEMES) {
+      const color = critterCalm("hop", luminance(theme.palette.meadow))[0]!.color as string;
+      expect(channel(color, 1), theme.id).toBeGreaterThanOrEqual(0.49);
+      expect(channel(color, 1), theme.id).toBeLessThan(0.76);
+      expect(channel(color, 0) / channel(color, 1), theme.id).toBeCloseTo(CRITTER_CALM.frogTint[0], 1);
+    }
   });
 
-  it("keeps the frog within a flash step of the lava theme's dark ground, and brighter by day", () => {
-    // Measured on the GPU with a glow of 0.11 and a third of the texture: frog 0.125 on screen over ground at 0.035.
-    const of = (id: string) => (critterCalm("hop", luminance(THEMES.find((t) => t.id === id)!.palette.meadow)) as readonly { color: string; emissive: string }[])[0]!;
-    const night = of("emberline"), day = of("downtown");
-    expect(luminance(night.emissive)).toBeLessThan(0.066);
-    expect(luminance(night.color)).toBeLessThan(0.26);
-    expect(luminance(day.emissive)).toBeGreaterThan(luminance(night.emissive) * 1.9);
-    expect(luminance(day.color)).toBeGreaterThan(luminance(night.color));
+  it("limits the frog's texture share and his brightness step against the dark lava ground", () => {
+    const lin = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), srgb = (v: number): number => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+    const rgb = (color: string): number[] => [1, 3, 5].map((i) => lin(parseInt(color.slice(i, i + 2), 16) / 255));
+    // Measured on GPU clips: scene light of the frog's bright skin with his full texture, light that ignores the material, and the lava theme's ground on screen.
+    const SKIN = [0.194, 0.28, 0.076], STRAY = [0.042, 0.023, 0.028], LAVA_GROUND = 0.032, LIMIT = 0.055;
+    /** The lava theme's neutral tone curve (below its shoulder), contrast and saturation; its light colour table is left out. */
+    const onScreen = (scene: number[]): number => {
+      const low = Math.min(...scene), offset = low < 0.08 ? low - 6.25 * low * low : 0.04;
+      const graded = scene.map((v) => Math.max(0, srgb(Math.max(0, v - offset)) * 1.18 - 0.09)), grey = 0.2126 * graded[0]! + 0.7152 * graded[1]! + 0.0722 * graded[2]!;
+      const [r, g, b] = graded.map((v) => lin(Math.max(0, Math.min(1, grey + (v - grey) * 1.14))));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const step = (o: { color?: unknown; emissive?: unknown }): number => {
+      const color = rgb(o.color as string), glow = o.emissive ? rgb(o.emissive as string) : [0, 0, 0];
+      return onScreen(SKIN.map((v, i) => (v - STRAY[i]!) * color[i]! + glow[i]! + STRAY[i]!)) - LAVA_GROUND;
+    };
+    const frog = (id: string) => critterCalm("hop", luminance(THEMES.find((t) => t.id === id)!.palette.meadow))[0]!;
+    for (const theme of THEMES) expect(Math.max(...rgb(frog(theme.id).color as string)), theme.id).toBeLessThanOrEqual(0.76);
+    expect(Math.max(...rgb(frog("emberline").color as string))).toBeLessThanOrEqual(0.51);
+    const now = step(frog("emberline"));
+    const night = frog("emberline").color, more = "#" + rgb(night as string).map((v) => Math.round(255 * srgb(v * 1.2)).toString(16).padStart(2, "0")).join("");
+    expect(now).toBeLessThan(LIMIT);
+    // The limit is tight: a fifth more texture, or a faint green glow, is already over it.
+    expect(step({ color: more })).toBeGreaterThan(LIMIT);
+    expect(step({ color: night, emissive: "#001d00" })).toBeGreaterThan(LIMIT);
+  });
+
+  it("darkens every critter to about the frog's brightness, more on the dark themes, and leaves the others their hue", () => {
+    const share = (asset: string, meadow: number): number => luminance(critterCalm(asset, meadow)[0]!.color as string);
+    for (const [asset, albedo] of Object.entries(CRITTER_ALBEDO)) {
+      expect(share(asset, 0.33) * albedo, asset).toBeLessThan(CRITTER_CALM.dayKeep * CRITTER_ALBEDO.hop! * 1.02);
+      expect(share(asset, 0.09) * albedo, asset).toBeLessThan(CRITTER_CALM.nightKeep * CRITTER_ALBEDO.hop! * 1.02);
+      if (asset !== "hop") expect(critterCalm(asset, 0.33)[0]!.color, asset).toMatch(/^#(..)\1\1$/);
+    }
+    expect(share("hop", 0.09)).toBeLessThan(share("hop", 0.33) * 0.75);
+  });
+
+  it("puts one more contact shadow under the critter on an upright screen only", () => {
+    setLookMode("vivid");
+    const app = mount(1280, 720);
+    startRun("quick", null, 7, 0);
+    const shades = (): number => app.pools.get("pool-shade")!.specs.filter((s) => s.position[1]! > -900).length;
+    syncVisuals(1);
+    const wide = shades();
+    app.turn(390, 844);
+    syncVisuals(1);
+    expect(shades()).toBe(wide + 1);
+    expect(Math.min(...CONTACT_SHADE)).toBeGreaterThan(0.6);
+    app.turn(1280, 720);
+    syncVisuals(1);
+    expect(shades()).toBe(wide);
   });
 
   it("calms the city towers on upright screens only, once per theme", () => {

@@ -36,7 +36,7 @@ import { critterPartAngles, critterPartPose, type CritterMotionState } from "./c
 import { createCrossHopLiving, type CrossHopLivingRuntime } from "./livingCrossHop";
 import { GHOST_ID, createCrossHopV64Enhancements, type CrossHopV64Runtime } from "./crossHopV64";
 import { createSplashRuntime, detectSplashTier, WATER_STYLE, type SplashRuntime } from "../../../../examples/shared/liquid-splash";
-import { CritterCalm, FAR_GLOW, PAD_TINT, SPLASH_SHARE, farGlow, farMoverTint, farPaint, ghostMaterial, hopRingMaterial, isPortrait, towerCalm } from "./portraitCalm";
+import { CONTACT_SHADE, CritterCalm, FAR_GLOW, PAD_TINT, SPLASH_SHARE, farGlow, farMoverTint, farPaint, ghostMaterial, hopRingMaterial, isPortrait, towerCalm } from "./portraitCalm";
 import { barkTint, coolLava, groundLevel, luminance, moverTint, nearMeadow, nearWeight, paintLevel, railLevel, settle } from "./laneContrast";
 
 let activeCrossHopLiving: CrossHopLivingRuntime | null = null;
@@ -2308,6 +2308,7 @@ export function syncVisuals(alpha = 1): void {
   const px = pose.x, pz = pose.z;
   const playerGroundY = surfaceTopY(lane(st.playerRow));
   if (!st.dead) shade(px, playerGroundY, pz, 0.62, 0.55, 0.95);
+  if (portrait && p4Dress && lookMode === "vivid" && !st.dead) inst("shade", px, playerGroundY + 0.012, pz, CONTACT_SHADE[0], 1, CONTACT_SHADE[1], "#000000");
   // Crisp hop contact ring beneath the critter (R23 visual anchor on busy lanes).
   const hopRing = nodes.get("player-hop-ring");
   if (hopRing) {
