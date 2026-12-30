@@ -709,8 +709,9 @@ void main() {
   float u = clamp((r - ringMetrics.y) / max(ringMetrics.z - ringMetrics.y, 1.0), 0.0, 1.0);
   float edgeFade = smoothstep(0.0, 0.07, u) * (1.0 - smoothstep(0.92, 1.0, u));
   // Concentric multi-frequency icy ringlets + Cassini Division & Encke Gap.
-  float bandA = 0.5 + 0.5 * sin(u * 88.0 + sin(u * 23.0) * 1.4);
-  float bandB = 0.5 + 0.5 * sin(u * 210.0 + 1.7);
+  // On a phone the stripes sweep across the narrow view up to 7 times a second in a turn (WCAG 2.3.1): ringCalm evens them out.
+  float bandA = mix(0.5 + 0.5 * sin(u * 88.0 + sin(u * 23.0) * 1.4), 0.5, ringCalm);
+  float bandB = mix(0.5 + 0.5 * sin(u * 210.0 + 1.7), 0.5, ringCalm);
   float cassini = 1.0 - 0.88 * exp(-pow((u - 0.65) / 0.042, 2.0));
   float encke = 1.0 - 0.68 * exp(-pow((u - 0.86) / 0.014, 2.0));
   float cRing = mix(0.38, 1.0, smoothstep(0.06, 0.24, u));

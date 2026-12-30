@@ -138,6 +138,10 @@ export const riderShadowSpec = (strength = 0.7): CustomSpec => ({
   blending: "normal"
 });
 
+/** How far the planet ring's fine stripes are evened out: in portrait frames only. The ring's shape, tone and gaps stay. */
+export const RING_CALM = 0.7;
+export const ringCalmFor = (aspect: number): number => (aspect < 1 ? RING_CALM : 0);
+
 /** 6.4.2 Translucent Saturnian planetary ring with concentric ringlets, Cassini division & analytic planet shadow. */
 export const planetRingSpec = (
   planetCenter: readonly [number, number, number],
@@ -149,7 +153,9 @@ export const planetRingSpec = (
   wgsl: { vertex: PLANET_RING_VERTEX_WGSL, fragment: PLANET_RING_FRAGMENT_WGSL },
   uniforms: {
     ringPlanetCenter: { type: "vec3", value: [...planetCenter] },
-    ringMetrics: { type: "vec3", value: [planetRadius, innerRadius, outerRadius] }
+    ringMetrics: { type: "vec3", value: [planetRadius, innerRadius, outerRadius] },
+    /** `ringCalmFor` the frame's shape; at 0 the stripes are as strong as ever. */
+    ringCalm: { type: "f32", value: 0 }
   },
   transparent: true,
   depthWrite: false,

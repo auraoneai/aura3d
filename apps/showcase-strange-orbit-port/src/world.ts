@@ -28,7 +28,7 @@ import { COLONY_STATIONS, dressingPlan, lehmer } from "../../../examples/strange
 import { hexLinear } from "../../../examples/strange-orbit-port/palette";
 import { loopFrame, type RaceState } from "../../../examples/strange-orbit-port/race";
 import type { GhostPose } from "../../../examples/strange-orbit-port/progress";
-import { atmosphereSpec, boostWarpSpec, lunarDustSpec, mineralSpec, planetRingSpec, pointQuadSpec, pointsSpec, riderShadowSpec, skySpec, solidSpec, trackSpec, veilSpec, type SolidExtra } from "./materials";
+import { atmosphereSpec, boostWarpSpec, lunarDustSpec, mineralSpec, planetRingSpec, ringCalmFor, pointQuadSpec, pointsSpec, riderShadowSpec, skySpec, solidSpec, trackSpec, veilSpec, type SolidExtra } from "./materials";
 import { EARTHRISE_RADIUS } from "./shaders";
 import { drawnSurfaceNoise, mainFrame, routeFrame } from "../../../examples/strange-orbit-port/track";
 import { Vec3 } from "../../../examples/strange-orbit-port/vec3";
@@ -602,7 +602,7 @@ export function buildWorld(options: WorldOptions): World {
       material: look === "gouache"
         ? material.custom(planetRingSpec(planet.position, planet.size * 0.5, ringInner, ringOuter))
         : solidMaterial(hexLinear("#e8c7a4"), hexLinear("#a8705a"), 0, 0.05)
-    }));
+    }).runtime({ id: "planet-ring" }));
     if (high) builder.add(primitives.ring({
       name: "planet-ring-edge",
       position: [...planet.position],
@@ -1208,6 +1208,8 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
   const orbitalNebulaNode = app.nodes.get("orbital-nebula");
   const boostShockwaveNode = app.nodes.get("orbital-boost-shockwave");
   const planetNode = app.nodes.get("planet");
+  const ringNode = input.look === "gouache" ? app.nodes.get("planet-ring") : undefined;
+  let ringCalm = 0;
   const beaconLamps = app.nodes.get("beacon-lamps");
   const boostWarpNode = app.nodes.get("boost-warp-lines");
   const lunarDustNode = app.nodes.get("lunar-dust-field");
@@ -1743,6 +1745,7 @@ function bindRuntime(app: AuraApp, input: BindInput): WorldRuntime {
       app.effects.burst("streak", [Math.cos(a) * 700, 260 + skyRng() * 200, Math.sin(a) * 700], { count: 6, speed: 60, scale: 6, color: "#ffe6c4", camera: false });
     }
     if (input.look === "gouache") planetNode?.setRotation(0.1, 0.4 + time * PLANET_SPIN, 1.12);
+    if (ringNode && ringCalm !== ringCalmFor(aspect)) ringNode.setUniform?.("ringCalm", ringCalm = ringCalmFor(aspect));
     /* 6.4.2 boost warp speed-lines & sunlit low-G lunar regolith dust */
     if (boostWarpNode) {
       const strength = input.reducedMotion ? cue.warp * 0.25 : cue.warp;
