@@ -2703,7 +2703,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-cross-hop/src/game/core.ts",
-          "sha256": "6ac490cd7702d6ee5243ec6874ab06503aed613925763982eab7b2d1ed04a9d5"
+          "sha256": "37be192bdddaa13352a39f9d7c4d3169115039b5c94cb857f0263f96dff16518"
         },
         {
           "path": "apps/showcase-cross-hop/src/game/world.ts",
@@ -5643,7 +5643,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/world.ts",
-          "sha256": "0d6cdf41ed0fa1c95c5873d9cb0f9299eeea87e82b5d4c484ee813f13963544f"
+          "sha256": "c00859d6c000cdf78f615af2df9ca54a77c43c9722d14545b04ad33517f42509"
         },
         {
           "path": "examples/where-the-wind-wanders-port/models.ts",
@@ -5733,7 +5733,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/world.ts",
-          "sha256": "0d6cdf41ed0fa1c95c5873d9cb0f9299eeea87e82b5d4c484ee813f13963544f"
+          "sha256": "c00859d6c000cdf78f615af2df9ca54a77c43c9722d14545b04ad33517f42509"
         },
         {
           "path": "examples/where-the-wind-wanders-port/models.ts",
