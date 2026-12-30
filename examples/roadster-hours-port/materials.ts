@@ -43,7 +43,7 @@ export const roadSpec = (
   glsl: { vertex: ROAD_VERTEX, fragment: ROAD_FRAGMENT },
   wgsl: { vertex: ROAD_VERTEX_WGSL, fragment: ROAD_FRAGMENT_WGSL },
   uniforms: {
-    asphalt: c3(look.asphalt), lineColor: c3(line), centerLineColor: c3(centerLine), glowColor: c3(glow), roadGloss: f32(look.roadGloss),
+    asphalt: c3(look.asphalt), lineColor: c3(line), centerLineColor: c3(centerLine), centerCalm: f32(0), glowColor: c3(glow), roadGloss: f32(look.roadGloss),
     carPos: v3([0, -1000, 0]), carDir: { type: "vec2" as const, value: [0, -1] as [number, number] }, beamAmt: f32(look.beam),
     neonPaint: f32(look.row ? 1 : 0.35), neonGain: f32(look.row ? 0.12 : 2.6),
     lampPool: f32(look.row?.surfaces.lampPool ?? 0), roadSheen: f32(look.row?.surfaces.sheen ?? 0),

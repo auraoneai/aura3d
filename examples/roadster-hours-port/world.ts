@@ -43,6 +43,7 @@ import { SIGN_DEPTH, SIGN_DROP, SIGN_LETTER_SPACING, SIGN_SIZE, signOrigin, sign
 import { SALTWIND_LUT_INTENSITY } from "./art/lut";
 import { createShotDirector, orbitEye, type ShotFrame } from "./art/shots";
 import { createGroundRushFrame, groundRushFrame, type GroundRushFrame } from "./art/groundRush";
+import { centerCalmFor } from "./shaders";
 import { NITRO_TRAIL, SKID_INTERVAL, fxForEvents, registerSaltwindFx, type SaltwindFxKind } from "./art/fx";
 import { levelLayout, roadProfile as courseProfile, trafficPiece, pieceSpec, type Level, type RoadSample } from "./course";
 
@@ -2101,6 +2102,7 @@ export function buildWorld(
       const beaconBeam = hasBeaconBeam ? node("headland-beacon-beam") : null;
       const sky = node("sky");
       const roadNode = node("road");
+      let centerCalm = 0;
       const cellsNode = cellTransforms.length > 0 ? node("data-cells") : null;
       let lastCellsMask = -1;
       const slope = (s: number): number => Math.sqrt(1 + roadProfile(level, s).dx ** 2);
@@ -2572,6 +2574,7 @@ export function buildWorld(
           // headlight pool on the road follows the car
           roadNode.setUniform?.("carPos", [carP[0], carP[1], carP[2]]);
           roadNode.setUniform?.("carDir", [-Math.sin(psi), -Math.cos(psi)]);
+          if (centerCalm !== centerCalmFor(aspect)) roadNode.setUniform?.("centerCalm", (centerCalm = centerCalmFor(aspect)));
           // chase camera: the arc position follows exactly; lateral offset, height and fov are smoothed on the road frame
           for (const v of ventNodes) { const on = ventActive(run.time, v.s); if (on !== v.on) { v.on = on; v.node.setVisible(on); } }
           const cam = director.step(cameraRun(level, run), events, dt);

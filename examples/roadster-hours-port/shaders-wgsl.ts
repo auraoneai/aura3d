@@ -16,7 +16,7 @@
  * remapped to zero-to-one unless the device sets `a3dZeroToOneProjection`).
  */
 
-import { PLUME_NEAR, WALL_CALM, WALL_GREY, WALL_KEEP } from "./shaders";
+import { CENTER_LIGHT, CENTER_NEAR, PLUME_NEAR, WALL_CALM, WALL_GREY, WALL_KEEP } from "./shaders";
 
 const MARKER = "/* @aura3d-bindings */";
 /** Twin of the near-wall fade in shaders.ts. */
@@ -326,6 +326,8 @@ export const ROAD_FRAGMENT_WGSL = stage([SSR, MATH, SHADOW, ATMOS, LINE_MASK, DE
   // reflects along the flattened normal.
   let coat = clamp(aura.u_roadSheen, 0.0, 1.0) * (1.0 - 0.7 * curb) * (1.0 - 0.6 * paint);
   let Nssr = normalize(mix(N, normalize(vec3<f32>(N.x * 0.3, 1.0, N.z * 0.3)), coat));
+  let nearLine = aura.u_centerCalm * smoothstep(0.0, 0.5, centerPaint) * (1.0 - smoothstep(${CENTER_NEAR[0].toFixed(1)}, ${CENTER_NEAR[1].toFixed(1)}, length(aura.u_cameraPosition - vWorld)));
+  lit = lit * mix(1.0, min(1.0, ${CENTER_LIGHT.toFixed(3)} / max(dot(lit, vec3<f32>(0.2126, 0.7152, 0.0722)), 1e-4)), nearLine);
   a3dWriteSsrMaterial(Nssr, vWorld, mix(rough, rough * 0.55, coat));
   return vec4<f32>(finish(fogIt(lit, vWorld)), 1.0);
 }`);

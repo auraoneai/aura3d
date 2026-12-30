@@ -112,6 +112,17 @@ vec3 rhDetail(sampler2D tex, vec2 p, vec2 tiles) {
 }
 `;
 
+/**
+ * Flash safety on upright screens (WCAG 2.3.1): behind the car the double centre line is wide and bright on dark road, and every
+ * steering move swept it sideways over the same spots up to 6 times a second; on a phone that fills a viewing window. Up to
+ * `CENTER_NEAR[0]` metres from the camera the lit line gives at most `CENTER_LIGHT`; from `CENTER_NEAR[1]` on it has all its light.
+ * The limit is on the light, not the paint: sunlit paint is far brighter than white, and darker paint would vanish in the shade.
+ */
+export const CENTER_NEAR = [14, 22] as const;
+export const CENTER_LIGHT = 0.1;
+/** 1 limits the near line, 0 (wide screens) leaves the picture as it is. */
+export const centerCalmFor = (aspect: number): number => (aspect < 1 ? 1 : 0);
+
 /** uv.x = lateral position across the road (-1..1), uv.y = arc length in metres. */
 export const ROAD_FRAGMENT = /* glsl */ `
 #include <a3d_ssr>
@@ -205,6 +216,8 @@ void main() {
     float lampStreak = exp(-sq((lat - lampSide) / 0.3)) * exp(-sq(dLamp / 26.0)) * lampPool;
     lit += (skyAt(normalize(Rr)) + sunColor * glare * gSunShadow * 0.6 + vec3(0.78, 0.88, 1.0) * lampStreak * 2.4) * Fs * roadSheen * gloss;
   }
+  float nearLine = centerCalm * smoothstep(0.0, 0.5, centerPaint) * (1.0 - smoothstep(${CENTER_NEAR[0].toFixed(1)}, ${CENTER_NEAR[1].toFixed(1)}, length(cameraPosition - vWorld)));
+  lit *= mix(1.0, min(1.0, ${CENTER_LIGHT.toFixed(3)} / max(dot(lit, vec3(0.2126, 0.7152, 0.0722)), 1e-4)), nearLine);
   // 6.0 per-pixel SSR guides (a3d_ssr): the asphalt's own roughness, so paint, curbs and worn asphalt stop mirroring. The
   // polished-asphalt coat (roadSheen > 0) is smoother than the base and reflects along the flattened normal like the sky
   // sheen above; ?look=original (roadSheen 0) reports the base asphalt.
