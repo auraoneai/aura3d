@@ -6,6 +6,8 @@
  * - Trees between the lens and her dissolve, as the props near the lens do already. Leaves there swept bright and dark over her.
  * - The mill's sails keep to the reach the follow camera steers round (camera-clearance.ts). Drawn, they are half as long again,
  *   and a blade swung right through the view.
+ * - The cottage is toned down: its cream plaster and dark beams pass the upper half of the picture as she walks by.
+ * - Petals are a deeper pink, about as bright as the lawn, so they stand out by colour. Footprints are soft and close to the turf.
  * - Grass takes on most of the turf's own colour: its near-black roots on bright ground flickered over the lower half.
  */
 import { SAIL_RADIUS } from "./camera-clearance";
@@ -21,6 +23,11 @@ export const TURF = { color: [0.155, 0.405, 0.062], ao: 0.92 } as const;
 /** Farthest point of the Idol sails from the hub, metres, measured on the drawn model. */
 export const IDOL_SAIL_REACH = 16.8;
 export const PORTRAIT_SAIL_SCALE = SAIL_RADIUS / IDOL_SAIL_REACH;
+
+/** Multiplies the cottages' colours: about half the light, which halves the step between plaster and beam. */
+export const COTTAGE_TINT = "#c0bdb8";
+/** Multiplies the petals' colours; blades of grass keep theirs. */
+export const PETAL_SHADE = 0.65;
 
 export const isPortrait = (aspect: number): boolean => aspect < 1;
 

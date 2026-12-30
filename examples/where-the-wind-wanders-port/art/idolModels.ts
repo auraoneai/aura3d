@@ -107,7 +107,7 @@ export function idolVillagerNode(name: string, position: P3, yaw: number, varian
 
 export function idolCottageNode(name: string, position: P3, yaw: number, scale: number, variant: number, castShadow: boolean, receiveShadow: boolean): AuraNodeBuilder<AuraSceneNode> | null {
   const key = variant % 2 === 0 && idolAsset("bkCottageA") ? "bkCottageA" : idolAsset("bkCottageB") ? "bkCottageB" : "bkCottageA";
-  return idolStaticNode(key, { name, position, yaw, axis: 0, size: IDOL_FIT.cottageWidth * scale, castShadow, receiveShadow, ground: true });
+  return idolStaticNode(key, { name, position, yaw, axis: 0, size: IDOL_FIT.cottageWidth * scale, castShadow, receiveShadow, ground: true, id: name });
 }
 
 /**

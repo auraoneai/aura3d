@@ -38,7 +38,7 @@ import {
 import { SEA_LEVEL, STREAM_POINTS, blobOcclusion, buildTerrain, lehmer, pathZ, streamInfo, streamRibbon, terrainHeight } from "./terrain";
 import { PRINTS_ID, addStreamStones, createWaterTrail } from "./waterTrail";
 import { MeadowKick } from "./meadowKick";
-import { PORTRAIT_SAIL_SCALE, TREE_CLEAR_REACH, TURF_CALM, isPortrait } from "./phoneView";
+import { COTTAGE_TINT, PETAL_SHADE, PORTRAIT_SAIL_SCALE, TREE_CLEAR_REACH, TURF_CALM, isPortrait } from "./phoneView";
 import { createValleyV64Enhancements } from "./valleyV64";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
@@ -960,7 +960,14 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
       let vfxFound = 0, vfxComplete = false, vfxHop = "idle", vfxTime = -1, vfxLantern = 1, sailAngle = 0;
       let feelFound = 0, feelComplete = false;
       // Portrait only (phoneView.ts): shorter sails, calmer grass, and no tree between the lens and the keeper.
-      let phoneShown = false;
+      let phoneShown = false, cottagesToned = false;
+      /** False while a cottage is still loading: a model takes a tint only once it is there. */
+      const toneCottages = (on: boolean): boolean => {
+        const models = sc.placements.cottages.map((_, i) => app.nodes.get(`cottage-${i}`)?.materials);
+        if (models.some((m) => !m || m.inspectMaterials().length === 0)) return false;
+        for (const m of models) m!.setMaterialOverrides(on ? [{ color: COTTAGE_TINT, colorMode: "multiply" }] : []);
+        return true;
+      };
       const pathTrees = botanicalIds.filter((id) => id.startsWith("flora-botanical-"));
       const clearTrees = (toKeeper: number): void => { for (const id of pathTrees) app.nodes.get(id)?.setUniform?.("u_nearClear", toKeeper); };
       let trailHop: WindState["hop"]["phase"] = "idle";
@@ -1168,7 +1175,10 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
             if (set.cottage && IDOL_MODELS) node("sails").setScale(phoneShown ? PORTRAIT_SAIL_SCALE : 1);
             for (const id of ["foliage", "meadow-interactive-grass"]) app.nodes.get(id)?.setUniform?.("turfCalm", phoneShown ? TURF_CALM : 0);
             if (!phoneShown) clearTrees(0);
+            trail?.setPhone(phoneShown);
+            if (kick) kick.petalShade = phoneShown ? PETAL_SHADE : 1;
           }
+          if (cottagesToned !== phoneShown && set.cottage && IDOL_MODELS && toneCottages(phoneShown)) cottagesToned = phoneShown;
           // Visual-only harmonic resonance feel on real frame dt (sim state is untouched)
           if (!original) {
             if (state.found.length > feelFound) impactRig.trigger({ trauma: 0.045, fovKickDeg: 0.45 });

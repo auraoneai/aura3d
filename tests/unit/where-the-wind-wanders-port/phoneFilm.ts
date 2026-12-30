@@ -4,7 +4,7 @@ import { FOLLOW_ZOOM, FOLLOW_ZOOM_Y } from "../../../examples/where-the-wind-wan
 import { buildSceneColliders } from "../../../examples/where-the-wind-wanders-port/colliders";
 import { footstepCell } from "../../../examples/where-the-wind-wanders-port/locomotion";
 import { MeadowKick } from "../../../examples/where-the-wind-wanders-port/meadowKick";
-import { IDOL_SAIL_REACH, PORTRAIT_SAIL_SCALE, TREE_CLEAR, TURF_CALM } from "../../../examples/where-the-wind-wanders-port/phoneView";
+import { IDOL_SAIL_REACH, PETAL_SHADE, PORTRAIT_SAIL_SCALE, TREE_CLEAR, TURF_CALM } from "../../../examples/where-the-wind-wanders-port/phoneView";
 import { buildScenery } from "../../../examples/where-the-wind-wanders-port/scenery";
 import { CAMERA_OFFSET, VIRTUAL_STEP_MS, createState, stepFrame } from "../../../examples/where-the-wind-wanders-port/sim";
 import { SEA_LEVEL, terrainHeight } from "../../../examples/where-the-wind-wanders-port/terrain";
@@ -30,6 +30,7 @@ export function phoneFilm(from: number, to: number, look: PhoneLook, options: { 
   const rails = buildSceneColliders(sc, { modelSet: true, stones: true, idol: true }).rails, fixed = [...structureObstacles(), ...sailObstacles(hub)], crowns = canopyObstacles(sc.canopies);
   const trees = sc.placements.oaks.map((t) => { const h = t.h ?? 6; return { x: t.x, y: t.y + h * 0.62, z: t.z, r: h * 0.27, v: h * 0.4 }; });
   const s = createState(), pilot = createAutopilot(), kick = new MeadowKick("full"), dt = VIRTUAL_STEP_MS / 1000, tan = Math.tan((PORTRAIT_FOLLOW_FOV * Math.PI) / 360);
+  if (look.trees) kick.petalShade = PETAL_SHADE;
   const film = new FilmScanner(W, H, 1 / (2 * dt)), rgb = new Uint8Array(W * H * 3), light = new Float32Array(W * H);
   const aim = { x: s.pos.x, y: 3, z: s.pos.z - 3.5 };
   let boom = 1, rise = 0, sail = options.sailStart ?? 0, cell = -1, heading = 0, lastX = s.pos.x, lastZ = s.pos.z;

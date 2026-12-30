@@ -6,7 +6,10 @@ import { describe, expect, it } from "vitest";
 import { createCustomShaderMaterial } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import { cachedBotanicalTree, createMeadowInteractiveGrass } from "../../../examples/where-the-wind-wanders-port/art/wave3Meadow";
 import { SAIL_RADIUS } from "../../../examples/where-the-wind-wanders-port/camera-clearance";
-import { IDOL_SAIL_REACH, PORTRAIT_SAIL_SCALE, clearingTree, isPortrait } from "../../../examples/where-the-wind-wanders-port/phoneView";
+import { GRASS, MeadowKick } from "../../../examples/where-the-wind-wanders-port/meadowKick";
+import { COTTAGE_TINT, IDOL_SAIL_REACH, PETAL_SHADE, PORTRAIT_SAIL_SCALE, clearingTree, isPortrait } from "../../../examples/where-the-wind-wanders-port/phoneView";
+import { buildTerrain } from "../../../examples/where-the-wind-wanders-port/terrain";
+import { PrintTrail, groundSampler } from "../../../examples/where-the-wind-wanders-port/waterTrail";
 import { windSpec } from "../../../examples/where-the-wind-wanders-port/world";
 import { BEFORE, NOW, phoneFilm } from "./phoneFilm";
 
@@ -32,6 +35,34 @@ describe("the walk on a phone", () => {
 
   it("draws the sails no further out than the camera steers round them", () => {
     expect(IDOL_SAIL_REACH * PORTRAIT_SAIL_SCALE).toBeCloseTo(SAIL_RADIUS, 6);
+  });
+
+  it("presses soft prints close to the turf, and the old ones again in a wide frame", () => {
+    const sample = groundSampler(buildTerrain()), prints = new PrintTrail(4, sample), g = new Float32Array(7);
+    for (let i = 0; i < 4; i++) prints.press(-12 + i, 6, 0.4);
+    const wide = [prints.positions.slice(), prints.normals.slice(), prints.tint.slice()], darkest = (): number => {
+      let low = 1;
+      for (let v = 0; v < prints.tint.length; v += 3) { sample(prints.positions[v]!, prints.positions[v + 2]!, g); low = Math.min(low, prints.tint[v + 1]! / g[5]!); }
+      return low;
+    };
+    expect(darkest()).toBeLessThan(0.3);
+    prints.setSoft(true);
+    expect(darkest()).toBeGreaterThan(0.7);
+    expect(darkest()).toBeLessThan(0.8);
+    prints.setSoft(false);
+    expect([prints.positions, prints.normals, prints.tint]).toEqual(wide);
+  });
+
+  it("deepens the petals, not the grass, and tones the cottage down without a hue of its own", () => {
+    const wide = new MeadowKick("full"), phone = new MeadowKick("full");
+    phone.petalShade = PETAL_SHADE;
+    for (const kick of [wide, phone]) kick.kick(-12, 4, 0);
+    expect(phone.matrices).toEqual(wide.matrices);
+    for (let i = 0; i < 26; i++) expect(phone.rgba[i * 4]! / wide.rgba[i * 4]!).toBeCloseTo(i % 4 === 3 ? 1 : PETAL_SHADE, 5);
+    // Still far redder than the blades round them.
+    expect(phone.rgba[0]! / phone.rgba[1]!).toBeGreaterThan((GRASS[0] / GRASS[1]) * 2);
+    const [r, , b] = [1, 3, 5].map((i) => parseInt(COTTAGE_TINT.slice(i, i + 2), 16)) as [number, number, number];
+    expect(r - b).toBeLessThan(12);
   });
 
   it.skipIf(spawnSync("glslangValidator", ["--version"]).status !== 0)("compiles the changed programs as GLSL ES 3.00", () => {

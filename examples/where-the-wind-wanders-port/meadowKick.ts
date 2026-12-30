@@ -37,6 +37,8 @@ export class MeadowKick {
   readonly rgba: Float32Array;
   readonly state: Uint8Array;
   live = 0;
+  /** Multiplies the colour of petals thrown from now on (phoneView.ts). */
+  petalShade = 1;
   private readonly p: Float32Array;
   private readonly blade: Uint8Array;
   private next = 0;
@@ -85,7 +87,7 @@ export class MeadowKick {
       p[o + 10] = 0; p[o + 11] = 0.07 + 0.13 * random(); p[o + 12] = random() * Math.PI * 2;
       this.blade[i] = blade ? 1 : 0;
       this.state[i] = flying ? FLYING : LYING;
-      const [r, g, b] = blade ? GRASS : PETALS[Math.floor(random() * PETALS.length)]!, shade = 0.82 + 0.3 * random();
+      const [r, g, b] = blade ? GRASS : PETALS[Math.floor(random() * PETALS.length)]!, shade = (0.82 + 0.3 * random()) * (blade ? 1 : this.petalShade);
       this.rgba[i * 4] = r * shade; this.rgba[i * 4 + 1] = g * shade; this.rgba[i * 4 + 2] = b * shade;
       if (!flying) this.settle(i);
       this.write(i, 1);

@@ -92,6 +92,8 @@ const SOLE = Array.from({ length: RIM }, (_, i) => {
   return [along, Math.sin(a) * (0.2 + 0.05 * along - 0.045 * Math.exp(-((along + 0.1) ** 2) / 0.012))] as const;
 });
 const PRINT_LENGTH = 0.8;
+/** A soft print from its outer edge to its middle: no step, only a gentle hollow. */
+const SOFT_SHADE = [1, 0.93, 0.82, 0.74] as const;
 
 /** The pressed prints of the last steps: a dark sole inside a pushed-up rim. */
 export class PrintTrail {
@@ -100,6 +102,8 @@ export class PrintTrail {
   readonly tint: Float32Array;
   readonly indices: Uint32Array;
   count = 0;
+  /** Shallow prints without a rim, close to the turf's colour, for the calm lawn of a portrait frame (phoneView.ts). */
+  private soft = false;
   private next = 0;
   private readonly steps: Float32Array;
   private readonly ground = new Float32Array(7);
@@ -127,6 +131,15 @@ export class PrintTrail {
     this.steps[o] = x; this.steps[o + 1] = z; this.steps[o + 2] = heading;
     this.next = (this.next + 1) % this.capacity;
     this.count = Math.min(this.capacity, this.count + 1);
+    this.redraw();
+  }
+
+  setSoft(soft: boolean): void {
+    this.soft = soft;
+    this.redraw();
+  }
+
+  private redraw(): void {
     for (let age = 0; age < this.count; age++) this.write((this.next - 1 - age + this.capacity * 2) % this.capacity, Math.min(1, (this.capacity - age) / (this.capacity * 0.4)));
   }
 
@@ -147,13 +160,14 @@ export class PrintTrail {
       const px = x + sin * along + cos * side, pz = z + cos * along - sin * side, o = (k * PRINT_VERTICES + i) * 3, g = this.ground;
       this.sample(px, pz, g);
       this.positions[o] = px;
-      this.positions[o + 1] = g[0]! + (ring === 0 ? 0.004 : ring === 1 ? 0.05 * depth + 0.006 : 0.012);
+      // Soft prints lie a little higher, or the lawn shows through them in dots.
+      this.positions[o + 1] = g[0]! + (this.soft ? 0.03 : ring === 0 ? 0.004 : ring === 1 ? 0.05 * depth + 0.006 : 0.012);
       this.positions[o + 2] = pz;
-      const lean = ring === 0 ? 0.5 : ring === 2 ? -0.75 : 0, length = Math.hypot(edge[0], edge[1]) || 1;
+      const lean = this.soft ? 0 : ring === 0 ? 0.5 : ring === 2 ? -0.75 : 0, length = Math.hypot(edge[0], edge[1]) || 1;
       this.normals[o] = g[1]! + ((sin * edge[0] + cos * edge[1]) / length) * lean * depth;
       this.normals[o + 1] = g[2]!;
       this.normals[o + 2] = g[3]! + ((cos * edge[0] - sin * edge[1]) / length) * lean * depth;
-      const shade = 1 + ((ring === 1 ? 1.3 : ring >= 2 ? 0.26 : 1) - 1) * depth;
+      const shade = 1 + ((this.soft ? SOFT_SHADE[ring]! : ring === 1 ? 1.3 : ring >= 2 ? 0.26 : 1) - 1) * depth;
       for (let c = 0; c < 3; c++) this.tint[o + c] = g[4 + c]! * shade;
     }
   }
@@ -175,6 +189,8 @@ export interface WaterTrail {
   step(x: number, z: number, heading: number): void;
   land(x: number, z: number): void;
   frame(nodes: Pick<AuraApp["nodes"], "get">, x: number, z: number, dt: number): void;
+  /** Soft prints for a portrait frame. */
+  setPhone(on: boolean): void;
   reset(): void;
 }
 
@@ -261,6 +277,10 @@ export function createWaterTrail(terrain: TerrainMesh, ground: AuraMaterialSpec,
       mesh.updateAttribute?.("position", { array: prints.positions, skipBoundsRefresh: true });
       mesh.updateAttribute?.("normal", { array: prints.normals, skipBoundsRefresh: true });
       mesh.updateAttribute?.("tint", { array: prints.tint, skipBoundsRefresh: true });
+    },
+    setPhone(on) {
+      prints.setSoft(on);
+      pressed = true;
     },
     reset() {
       prints.clear();
