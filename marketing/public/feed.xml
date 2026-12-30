@@ -11,18 +11,18 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
-    <title>Bank Shot | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/bank-shot/</id>
-    <link href="https://auraone.ai/aura3d/games/bank-shot/" rel="alternate" type="text/html" />
-    <updated>2026-12-30T00:00:00Z</updated>
-    <summary>Aim, draw back, and strike with the right power. A free sports browser game built with Aura3D: play it, then read how it works.</summary>
-  </entry>
-  <entry>
     <title>Craterline GP | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/craterline-gp/</id>
     <link href="https://auraone.ai/aura3d/games/craterline-gp/" rel="alternate" type="text/html" />
     <updated>2026-12-30T00:00:00Z</updated>
     <summary>Race a bike around a lunar rim. Split off the main line and find your way back to the surface. A free racing and driving browser game built with Aura3D.</summary>
+  </entry>
+  <entry>
+    <title>Bank Shot | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/bank-shot/</id>
+    <link href="https://auraone.ai/aura3d/games/bank-shot/" rel="alternate" type="text/html" />
+    <updated>2026-12-30T00:00:00Z</updated>
+    <summary>Aim, draw back, and strike with the right power. A free sports browser game built with Aura3D: play it, then read how it works.</summary>
   </entry>
   <entry>
     <title>Lamplight Line | Making the Aura3D game</title>
