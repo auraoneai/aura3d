@@ -533,6 +533,13 @@ export function meadowMossGroundMaterial(instanced: boolean): AuraMaterialSpec {
 
 // ---------------------------------------------------------------- Fluttering Golden & Blue Butterflies (GLSL + WGSL)
 
+/**
+ * Metres from the lens where a butterfly is folded away, and where it has its full size. The follow camera flies through their
+ * orbits, and a wing at the lens filled almost half the picture for a tenth of a second (WCAG 2.3.1). Pip is 4.5 m away.
+ */
+export const BUTTERFLY_LENS = { gone: 1.2, full: 2.6 } as const;
+const LENS_FOLD = `smoothstep(${BUTTERFLY_LENS.gone.toFixed(1)}, ${BUTTERFLY_LENS.full.toFixed(1)}, `;
+
 const BUTTERFLY_VERTEX_GLSL = /* glsl */ `
 #define A3D_REQUIRES_VERTEX_NORMAL 1
 out vec2 vWingUv;
@@ -567,7 +574,8 @@ void main() {
   float flapAng = sin(t * flapFreq + phase * 3.0) * 0.92 + 0.18;
   float cF = cos(flapAng);
   float sF = sin(flapAng);
-  vec3 localWing = vec3(side * span * cF, span * sF, chord);
+  float fold = ${LENS_FOLD}length((viewMatrix * modelMatrix * vec4(center, 1.0)).xyz));
+  vec3 localWing = vec3(side * span * cF, span * sF, chord) * fold;
 
   float cy = cos(yaw);
   float sy = sin(yaw);
@@ -666,7 +674,8 @@ fn vs_main(
   let flapAng = sin(t * flapFreq + phase * 3.0) * 0.92 + 0.18;
   let cF = cos(flapAng);
   let sF = sin(flapAng);
-  let localWing = vec3<f32>(side * span * cF, span * sF, chord);
+  let fold = ${LENS_FOLD}length((aura.u_viewMatrix * aura.u_modelMatrix * vec4<f32>(center, 1.0)).xyz));
+  let localWing = vec3<f32>(side * span * cF, span * sF, chord) * fold;
 
   let cy = cos(yaw);
   let sy = sin(yaw);
