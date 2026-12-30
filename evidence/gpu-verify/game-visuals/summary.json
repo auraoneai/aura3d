@@ -1,7 +1,7 @@
 {
  "what": "Flash checks of the 37 showcase games: tools/real-gpu/flash-check.mjs, three 15 s clips per run, WCAG 2.3.1 through aura3d film qa 6.7.0. flagged = seconds per clip.",
  "machine": "virtualised Apple M4 Mac, headless Chrome 159",
- "liveCommit": "dfd3c37907",
+ "liveCommit": "97a7d1e19d",
  "beforeCommit": "0972e14950",
  "note": "A pass is evidence, not a safety certification. codeChangedSince: the game changed after that run; the last changes were for portrait screens, and tests show the shared shader is identical from 3:2 upwards.",
  "games": {
@@ -91,9 +91,31 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "pass",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "7bf7e80d26",
+      "size": "390x844",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       36.42,
+       35.65,
+       35.84
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     }
+    ]
    }
   },
   "top-tennis": {
@@ -152,31 +174,67 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "pass",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "7bf7e80d26",
+      "size": "390x844",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       59.35,
+       59.59,
+       59.78
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     }
+    ]
    },
    "frameRate": {
-    "new": 59.5,
-    "before": 59.8,
-    "percent": 99,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      40.3
+     ],
+     "new": [
+      40.1
+     ],
+     "percent": 100
+    },
+    "webgpu": {
+     "before": [
+      59.8
+     ],
+     "new": [
+      59.5
+     ],
+     "percent": 99
+    }
    }
   },
   "roadster-rush": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "8765f0d0",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       54.73,
-       48.4,
-       51.72
+       39.53,
+       48.58,
+       53.02
       ],
       "flagged": [
        0,
@@ -193,17 +251,17 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "b3a8fb15",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       37.21,
-       33.93,
-       33.82
+       38.78,
+       34.47,
+       32.61
       ],
       "flagged": [
        0,
@@ -253,26 +311,40 @@
     ]
    },
    "frameRate": {
-    "new": 48.2,
-    "before": 53,
-    "percent": 91,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      34.1
+     ],
+     "new": [
+      31.4
+     ],
+     "percent": 92
+    },
+    "webgpu": {
+     "before": [
+      53
+     ],
+     "new": [
+      48.2
+     ],
+     "percent": 91
+    }
    }
   },
   "heatsink": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "4526c3a8",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       37.99,
-       38.74,
-       38.92
+       35.21,
+       38.73,
+       39.55
       ],
       "flagged": [
        0,
@@ -289,17 +361,38 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "b3a8fb15",
+      "commit": "dfd3c37907",
+      "size": "960x540",
+      "measured": false,
+      "passed": false,
+      "fps": [
+       22.43,
+       22.65,
+       23.18
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "commit": "dfd3c37907",
       "size": "640x360",
       "measured": true,
       "passed": true,
       "fps": [
-       33.39,
-       34.76,
-       35.09
+       32.64,
+       35.04,
+       35.08
       ],
       "flagged": [
        0,
@@ -315,7 +408,7 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not measured",
+    "result": "pass",
     "codeChangedSince": false,
     "runs": [
      {
@@ -338,14 +431,49 @@
        0,
        0
       ]
+     },
+     {
+      "commit": "7bf7e80d26",
+      "size": "390x844",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       51.08,
+       50.98,
+       50.37
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
      }
     ]
    },
    "frameRate": {
-    "new": 27.7,
-    "before": 26.5,
-    "percent": 105,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      16.1
+     ],
+     "new": [
+      16.5
+     ],
+     "percent": 102
+    },
+    "webgpu": {
+     "before": [
+      26.5
+     ],
+     "new": [
+      27.7
+     ],
+     "percent": 105
+    }
    }
   },
   "teleoperator": {
@@ -404,15 +532,51 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "pass",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "7bf7e80d26",
+      "size": "390x844",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       50.54,
+       51.75,
+       52.35
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     }
+    ]
    },
    "frameRate": {
-    "new": 44.3,
-    "before": 45.9,
-    "percent": 97,
-    "run": "look16.log"
+    "webgl2": {
+     "before": [
+      25.8
+     ],
+     "new": [
+      25.3
+     ],
+     "percent": 98
+    },
+    "webgpu": {
+     "before": [
+      45.9
+     ],
+     "new": [
+      44.3
+     ],
+     "percent": 97
+    }
    }
   },
   "iron-crown": {
@@ -498,47 +662,40 @@
     ]
    },
    "frameRate": {
-    "new": 57.9,
-    "before": 58.1,
-    "percent": 100,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      39
+     ],
+     "new": [
+      36.5
+     ],
+     "percent": 94
+    },
+    "webgpu": {
+     "before": [
+      58.1
+     ],
+     "new": [
+      57.9
+     ],
+     "percent": 100
+    }
    }
   },
   "pips-big-leap": {
    "webgpu 16:9": {
-    "result": "flashes",
+    "result": "pass",
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "616de03b",
-      "size": "960x540",
-      "measured": true,
-      "passed": false,
-      "fps": [
-       41.73,
-       45.13,
-       37.81
-      ],
-      "flagged": [
-       0,
-       0,
-       0
-      ],
-      "violations": [
-       0,
-       2,
-       0
-      ]
-     },
-     {
-      "commit": "4a13ae3d1e",
+      "commit": "7bf7e80d26",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       40.54,
-       45.13,
-       28.09
+       45.64,
+       46.28,
+       37.92
       ],
       "flagged": [
        0,
@@ -552,14 +709,77 @@
       ]
      },
      {
-      "commit": "4a13ae3d1e",
+      "commit": "7bf7e80d26",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       41.88,
-       44.61,
-       39.43
+       45.49,
+       40.2,
+       43.88
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "commit": "7bf7e80d26",
+      "size": "960x540",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       44.33,
+       38.82,
+       44.79
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "commit": "7bf7e80d26",
+      "size": "960x540",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       44.92,
+       40.26,
+       44.52
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "commit": "7bf7e80d26",
+      "size": "960x540",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       45.36,
+       40.03,
+       43.94
       ],
       "flagged": [
        0,
@@ -575,39 +795,18 @@
     ]
    },
    "webgl2 16:9": {
-    "result": "not measured",
+    "result": "pass",
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "4a13ae3d1e",
+      "commit": "7bf7e80d26",
       "size": "640x360",
-      "measured": false,
-      "passed": false,
+      "measured": true,
+      "passed": true,
       "fps": [
-       27.63,
-       31.17,
-       15.09
-      ],
-      "flagged": [
-       0,
-       0,
-       0
-      ],
-      "violations": [
-       0,
-       0,
-       0
-      ]
-     },
-     {
-      "commit": "4a13ae3d1e",
-      "size": "960x540",
-      "measured": false,
-      "passed": false,
-      "fps": [
-       18.64,
-       19.96,
-       16.45
+       31.05,
+       28.33,
+       33.38
       ],
       "flagged": [
        0,
@@ -627,23 +826,23 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "c7fb01a3",
+      "commit": "7bf7e80d26",
       "size": "390x844",
       "measured": true,
       "passed": false,
       "fps": [
-       55.44,
-       55.45,
-       49.66
+       57.98,
+       47.31,
+       55.6
       ],
       "flagged": [
-       1.3,
-       0.3,
+       0.4,
+       0,
        0
       ],
       "violations": [
-       4,
-       2,
+       1,
+       0,
        0
       ]
      }
@@ -657,10 +856,30 @@
     ]
    },
    "frameRate": {
-    "new": 39.5,
-    "before": 41.2,
-    "percent": 96,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      19.3
+     ],
+     "new": [
+      20.1
+     ],
+     "percent": 104
+    },
+    "webgpu": {
+     "before": [
+      42.6,
+      42.6,
+      42.5,
+      42
+     ],
+     "new": [
+      38.9,
+      40.8,
+      40.2,
+      41
+     ],
+     "percent": 95
+    }
    }
   },
   "aura-hoops-3d": {
@@ -669,14 +888,14 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "844bc381",
+      "commit": "3982851334",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       29.8,
-       29.45,
-       32.31
+       31.28,
+       30.2,
+       31.74
       ],
       "flagged": [
        0,
@@ -696,14 +915,14 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "aaf635e2",
+      "commit": "3982851334",
       "size": "640x360",
       "measured": true,
       "passed": true,
       "fps": [
-       26.68,
-       27.38,
-       26.64
+       26,
+       27.63,
+       25.63
       ],
       "flagged": [
        0,
@@ -719,15 +938,53 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
-    "codeChangedSince": false,
-    "runs": []
+    "result": "flashes",
+    "codeChangedSince": true,
+    "runs": [
+     {
+      "commit": "7bf7e80d26",
+      "size": "390x844",
+      "measured": true,
+      "passed": false,
+      "fps": [
+       42.44,
+       42.96,
+       41.96
+      ],
+      "flagged": [
+       0,
+       0,
+       1.1
+      ],
+      "violations": [
+       0,
+       0,
+       1
+      ]
+     }
+    ]
    },
    "frameRate": {
-    "new": 20.4,
-    "before": 20.7,
-    "percent": 99,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      11.7,
+      11.8
+     ],
+     "new": [
+      11.6,
+      11.4
+     ],
+     "percent": 98
+    },
+    "webgpu": {
+     "before": [
+      20.7
+     ],
+     "new": [
+      20.4
+     ],
+     "percent": 99
+    }
    }
   },
   "aura-diamond-3d": {
@@ -736,14 +993,14 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "f6d160f1",
+      "commit": "97a7d1e19d",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       40.62,
-       39.44,
-       39.04
+       39.15,
+       38.76,
+       38.66
       ],
       "flagged": [
        0,
@@ -763,14 +1020,14 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "aaf635e2",
+      "commit": "97a7d1e19d",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       28.71,
-       27.54,
-       28.52
+       28.48,
+       26.73,
+       27.52
       ],
       "flagged": [
        0,
@@ -786,25 +1043,69 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "pass",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "03f5cb255d",
+      "size": "390x844",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       52.23,
+       57.63,
+       57.5
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     }
+    ]
+   },
+   "frameRate": {
+    "webgl2": {
+     "before": [
+      26.1,
+      26.6
+     ],
+     "new": [
+      25.6,
+      25.7
+     ],
+     "percent": 97
+    },
+    "webgpu": {
+     "before": [
+      37.8
+     ],
+     "new": [
+      37
+     ],
+     "percent": 98
+    }
    }
   },
   "aura-fc-3d": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "b3a8fb15",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       47.66,
-       51.09,
-       50.07
+       46.37,
+       51.37,
+       50.35
       ],
       "flagged": [
        0,
@@ -821,17 +1122,17 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "dfa11b38",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       44.47,
-       43.89,
-       46.53
+       47.9,
+       48.71,
+       46.89
       ],
       "flagged": [
        0,
@@ -874,10 +1175,24 @@
     ]
    },
    "frameRate": {
-    "new": 53.1,
-    "before": 53.1,
-    "percent": 100,
-    "run": "look17.log"
+    "webgl2": {
+     "before": [
+      41.2
+     ],
+     "new": [
+      40.3
+     ],
+     "percent": 98
+    },
+    "webgpu": {
+     "before": [
+      53.1
+     ],
+     "new": [
+      53.1
+     ],
+     "percent": 100
+    }
    }
   },
   "aura-links-3d": {
@@ -886,14 +1201,14 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "f6d160f1",
+      "commit": "fd7ae90770",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       41.96,
-       40.41,
-       47.04
+       41.45,
+       47.32,
+       42.26
       ],
       "flagged": [
        0,
@@ -913,35 +1228,14 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "aaf635e2",
-      "size": "640x360",
-      "measured": false,
-      "passed": false,
-      "fps": [
-       24.61,
-       28.82,
-       22.33
-      ],
-      "flagged": [
-       0,
-       0,
-       0
-      ],
-      "violations": [
-       0,
-       0,
-       0
-      ]
-     },
-     {
-      "commit": "8765f0d0",
+      "commit": "d3521820f7",
       "size": "480x270",
       "measured": false,
       "passed": false,
       "fps": [
-       24.61,
-       30.21,
-       23.07
+       25.23,
+       29.32,
+       23.35
       ],
       "flagged": [
        0,
@@ -955,14 +1249,14 @@
       ]
      },
      {
-      "commit": "dfa11b38",
-      "size": "640x360",
+      "commit": "d3521820f7",
+      "size": "480x270",
       "measured": false,
       "passed": false,
       "fps": [
-       28.37,
-       29.9,
-       21.94
+       25.99,
+       32.02,
+       23
       ],
       "flagged": [
        0,
@@ -978,25 +1272,67 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "pass",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "3982851334",
+      "size": "390x844",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       44.45,
+       51.47,
+       46.73
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     }
+    ]
+   },
+   "frameRate": {
+    "webgl2": {
+     "before": [
+      6.1
+     ],
+     "new": [
+      23
+     ],
+     "percent": 377
+    },
+    "webgpu": {
+     "before": [
+      41.4
+     ],
+     "new": [
+      40.6
+     ],
+     "percent": 98
+    }
    }
   },
   "bunker-zero": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "aaf635e2",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       36.3,
-       32.07,
-       32.93
+       32.78,
+       35.61,
+       29.09
       ],
       "flagged": [
        0,
@@ -1013,17 +1349,38 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "aaf635e2",
+      "commit": "dfd3c37907",
+      "size": "960x540",
+      "measured": false,
+      "passed": false,
+      "fps": [
+       24.48,
+       24.87,
+       18.74
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "commit": "dfd3c37907",
       "size": "640x360",
       "measured": true,
       "passed": true,
       "fps": [
-       46.55,
-       38.28,
-       42.37
+       46.4,
+       38.99,
+       42.2
       ],
       "flagged": [
        0,
@@ -1039,25 +1396,67 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "pass",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "7bf7e80d26",
+      "size": "390x844",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       51.92,
+       40.49,
+       47.36
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     }
+    ]
+   },
+   "frameRate": {
+    "webgl2": {
+     "before": [
+      16.9
+     ],
+     "new": [
+      16.6
+     ],
+     "percent": 98
+    },
+    "webgpu": {
+     "before": [
+      21.5
+     ],
+     "new": [
+      21.9
+     ],
+     "percent": 102
+    }
    }
   },
   "slingshot-siege": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "f6d160f1",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       58.08,
-       48.05,
-       53.08
+       56.6,
+       43.26,
+       54.53
       ],
       "flagged": [
        0,
@@ -1074,17 +1473,17 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "aaf635e2",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       45.16,
-       38.8,
-       41.01
+       44.54,
+       40.29,
+       37.05
       ],
       "flagged": [
        0,
@@ -1127,10 +1526,24 @@
     ]
    },
    "frameRate": {
-    "new": 59.6,
-    "before": 57.7,
-    "percent": 103,
-    "run": "look4-first.log"
+    "webgl2": {
+     "before": [
+      43.2
+     ],
+     "new": [
+      45.1
+     ],
+     "percent": 104
+    },
+    "webgpu": {
+     "before": [
+      57.7
+     ],
+     "new": [
+      59.6
+     ],
+     "percent": 103
+    }
    }
   },
   "dot-dash-3d": {
@@ -1189,15 +1602,51 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "pass",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "7bf7e80d26",
+      "size": "390x844",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       59.99,
+       59.75,
+       60.01
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     }
+    ]
    },
    "frameRate": {
-    "new": 58.2,
-    "before": 53.6,
-    "percent": 109,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      41.9
+     ],
+     "new": [
+      42.5
+     ],
+     "percent": 101
+    },
+    "webgpu": {
+     "before": [
+      53.6
+     ],
+     "new": [
+      58.2
+     ],
+     "percent": 109
+    }
    }
   },
   "cross-hop": {
@@ -1206,14 +1655,14 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "8bdc0957",
+      "commit": "97a7d1e19d",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       56.9,
-       52.01,
-       53.59
+       50.44,
+       51.17,
+       52.64
       ],
       "flagged": [
        0,
@@ -1233,14 +1682,56 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "aaf635e2",
+      "commit": "97a7d1e19d",
+      "size": "640x360",
+      "measured": false,
+      "passed": false,
+      "fps": [
+       33.11,
+       24.92,
+       31.14
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "commit": "97a7d1e19d",
       "size": "640x360",
       "measured": true,
       "passed": true,
       "fps": [
-       33.69,
-       25.1,
-       30.98
+       33.24,
+       29.51,
+       29.89
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "commit": "97a7d1e19d",
+      "size": "640x360",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       33.49,
+       30.66,
+       29.48
       ],
       "flagged": [
        0,
@@ -1256,9 +1747,72 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "flashes",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "97a7d1e19d",
+      "size": "390x844",
+      "measured": true,
+      "passed": false,
+      "fps": [
+       53.52,
+       36.32,
+       57.44
+      ],
+      "flagged": [
+       1.5,
+       0,
+       0.1
+      ],
+      "violations": [
+       1,
+       0,
+       1
+      ]
+     }
+    ]
+   },
+   "before, phone 390x844": {
+    "flagged": [
+     19.8,
+     20.6,
+     21.5
+    ]
+   },
+   "frameRate": {
+    "webgl2": {
+     "before": [
+      26.6,
+      25.4,
+      25.7,
+      25,
+      25.3
+     ],
+     "new": [
+      28.4,
+      25.1,
+      25.7,
+      25.8,
+      24.5
+     ],
+     "percent": 101
+    },
+    "webgpu": {
+     "before": [
+      53.2,
+      58.9,
+      58.8,
+      57.4
+     ],
+     "new": [
+      55.5,
+      58.4,
+      58.9,
+      57.9
+     ],
+     "percent": 100
+    }
    }
   },
   "strange-orbit-port": {
@@ -1291,17 +1845,17 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "8765f0d0",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       39.4,
-       37.42,
-       38.5
+       41.14,
+       38.31,
+       39.04
       ],
       "flagged": [
        0,
@@ -1365,26 +1919,40 @@
     ]
    },
    "frameRate": {
-    "new": 51,
-    "before": 52.7,
-    "percent": 97,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      29.9
+     ],
+     "new": [
+      29.4
+     ],
+     "percent": 98
+    },
+    "webgpu": {
+     "before": [
+      52.7
+     ],
+     "new": [
+      51
+     ],
+     "percent": 97
+    }
    }
   },
   "splat-rush-port": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "6bff0147",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       38.72,
-       59.41,
-       58.49
+       52.2,
+       59.1,
+       59.55
       ],
       "flagged": [
        0,
@@ -1401,17 +1969,17 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "dfa11b38",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       45.83,
-       46.53,
-       45.44
+       47.65,
+       45.84,
+       46.3
       ],
       "flagged": [
        0,
@@ -1454,10 +2022,24 @@
     ]
    },
    "frameRate": {
-    "new": 59.3,
-    "before": 59.6,
-    "percent": 99,
-    "run": "look16.log"
+    "webgl2": {
+     "before": [
+      39
+     ],
+     "new": [
+      37.2
+     ],
+     "percent": 95
+    },
+    "webgpu": {
+     "before": [
+      59.6
+     ],
+     "new": [
+      59.3
+     ],
+     "percent": 99
+    }
    }
   },
   "serpentine-sky-run-port": {
@@ -1516,31 +2098,67 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "flashes",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "7bf7e80d26",
+      "size": "390x844",
+      "measured": true,
+      "passed": false,
+      "fps": [
+       59.48,
+       59.86,
+       59.8
+      ],
+      "flagged": [
+       0.6,
+       0.2,
+       0
+      ],
+      "violations": [
+       2,
+       1,
+       0
+      ]
+     }
+    ]
    },
    "frameRate": {
-    "new": 59.4,
-    "before": 59.3,
-    "percent": 100,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      39.7
+     ],
+     "new": [
+      40.2
+     ],
+     "percent": 101
+    },
+    "webgpu": {
+     "before": [
+      59.3
+     ],
+     "new": [
+      59.4
+     ],
+     "percent": 100
+    }
    }
   },
   "drift-and-deliver-port": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "90dd3481",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       38.22,
-       34.96,
-       38.29
+       39.51,
+       36.56,
+       39.16
       ],
       "flagged": [
        0,
@@ -1557,17 +2175,17 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "dfa11b38",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       36.4,
-       30.7,
-       37.03
+       33.9,
+       35.11,
+       34.54
       ],
       "flagged": [
        0,
@@ -1610,26 +2228,40 @@
     ]
    },
    "frameRate": {
-    "new": 36.4,
-    "before": 37.5,
-    "percent": 97,
-    "run": "look17.log"
+    "webgl2": {
+     "before": [
+      33.6
+     ],
+     "new": [
+      32.6
+     ],
+     "percent": 97
+    },
+    "webgpu": {
+     "before": [
+      37.5
+     ],
+     "new": [
+      36.4
+     ],
+     "percent": 97
+    }
    }
   },
   "heatsink-port": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "fec727bc",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       50.64,
-       49.26,
-       56.26
+       52.23,
+       54.22,
+       56.19
       ],
       "flagged": [
        0,
@@ -1646,17 +2278,17 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "b3a8fb15",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       35.13,
-       35.76,
-       35.78
+       37.26,
+       35.17,
+       37.85
       ],
       "flagged": [
        0,
@@ -1672,7 +2304,7 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not measured",
+    "result": "flashes",
     "codeChangedSince": false,
     "runs": [
      {
@@ -1695,30 +2327,65 @@
        1,
        0
       ]
+     },
+     {
+      "commit": "7bf7e80d26",
+      "size": "390x844",
+      "measured": true,
+      "passed": false,
+      "fps": [
+       58.69,
+       58,
+       59.24
+      ],
+      "flagged": [
+       0.7,
+       0,
+       0
+      ],
+      "violations": [
+       2,
+       0,
+       0
+      ]
      }
     ]
    },
    "frameRate": {
-    "new": 55.3,
-    "before": 53.6,
-    "percent": 103,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      30
+     ],
+     "new": [
+      27.9
+     ],
+     "percent": 93
+    },
+    "webgpu": {
+     "before": [
+      53.6
+     ],
+     "new": [
+      55.3
+     ],
+     "percent": 103
+    }
    }
   },
   "ninja-runner-port": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "90dd3481",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       42.06,
-       48.37,
-       48.66
+       45.7,
+       48.24,
+       48.74
       ],
       "flagged": [
        0,
@@ -1735,17 +2402,17 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "dfa11b38",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       34,
-       33.56,
-       36.63
+       34.5,
+       35.7,
+       36.55
       ],
       "flagged": [
        0,
@@ -1788,10 +2455,24 @@
     ]
    },
    "frameRate": {
-    "new": 45.3,
-    "before": 46.9,
-    "percent": 97,
-    "run": "look16.log"
+    "webgl2": {
+     "before": [
+      29.3
+     ],
+     "new": [
+      29
+     ],
+     "percent": 99
+    },
+    "webgpu": {
+     "before": [
+      46.9
+     ],
+     "new": [
+      45.3
+     ],
+     "percent": 97
+    }
    }
   },
   "last-train-port": {
@@ -1800,14 +2481,14 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "f6d160f1",
+      "commit": "fd7ae90770",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       47.22,
-       55.57,
-       48.3
+       54.49,
+       47.23,
+       56.14
       ],
       "flagged": [
        0,
@@ -1827,14 +2508,14 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "8765f0d0",
+      "commit": "fd7ae90770",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       39.74,
-       41.56,
-       48.6
+       49.52,
+       40.7,
+       57.25
       ],
       "flagged": [
        0,
@@ -1848,14 +2529,14 @@
       ]
      },
      {
-      "commit": "b3a8fb15",
+      "commit": "d3521820f7",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       46.39,
-       40.92,
-       57.16
+       49.6,
+       40.96,
+       57.72
       ],
       "flagged": [
        0,
@@ -1871,9 +2552,53 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "pass",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "fd7ae90770",
+      "size": "390x844",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       56.94,
+       53.96,
+       54.85
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     }
+    ]
+   },
+   "frameRate": {
+    "webgl2": {
+     "before": [
+      47.9,
+      45.8
+     ],
+     "new": [
+      45.3,
+      46
+     ],
+     "percent": 97
+    },
+    "webgpu": {
+     "before": [
+      54.6
+     ],
+     "new": [
+      56
+     ],
+     "percent": 103
+    }
    }
   },
   "roadster-hours-port": {
@@ -1957,6 +2682,26 @@
       ]
      }
     ]
+   },
+   "frameRate": {
+    "webgl2": {
+     "before": [
+      31.5
+     ],
+     "new": [
+      29.9
+     ],
+     "percent": 95
+    },
+    "webgpu": {
+     "before": [
+      56.1
+     ],
+     "new": [
+      53.3
+     ],
+     "percent": 95
+    }
    }
   },
   "where-the-wind-wanders-port": {
@@ -1965,14 +2710,14 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "6bff0147",
+      "commit": "d3521820f7",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       53.19,
-       58.29,
-       57.45
+       52.94,
+       57.89,
+       52.71
       ],
       "flagged": [
        0,
@@ -1992,14 +2737,14 @@
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "dfa11b38",
+      "commit": "d3521820f7",
       "size": "640x360",
       "measured": true,
       "passed": true,
       "fps": [
-       26.64,
-       29.14,
-       29.52
+       28.97,
+       29.79,
+       27.72
       ],
       "flagged": [
        0,
@@ -2015,31 +2760,69 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "flashes",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "d3521820f7",
+      "size": "390x844",
+      "measured": true,
+      "passed": false,
+      "fps": [
+       57.33,
+       58.58,
+       57.83
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       1,
+       0,
+       0
+      ]
+     }
+    ]
    },
    "frameRate": {
-    "new": 52.5,
-    "before": 52.2,
-    "percent": 101,
-    "run": "look16.log"
+    "webgl2": {
+     "before": [
+      20.1,
+      21.8
+     ],
+     "new": [
+      19.4,
+      21.3
+     ],
+     "percent": 97
+    },
+    "webgpu": {
+     "before": [
+      52.2
+     ],
+     "new": [
+      52.5
+     ],
+     "percent": 101
+    }
    }
   },
   "silt-and-signal-port": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "90dd3481",
+      "commit": "98707026f3",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       59.82,
-       59.75,
-       59.94
+       59.25,
+       59.84,
+       59.95
       ],
       "flagged": [
        0,
@@ -2056,17 +2839,38 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "dfa11b38",
+      "commit": "98707026f3",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       34.37,
-       53.54,
-       60.01
+       56.2,
+       56.75,
+       59.95
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "commit": "98707026f3",
+      "size": "960x540",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       56.26,
+       55.86,
+       59.87
       ],
       "flagged": [
        0,
@@ -2082,31 +2886,51 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not measured",
+    "result": "pass",
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "4a13ae3d1e",
+      "commit": "98707026f3",
       "size": "390x844",
-      "measured": false,
-      "passed": false,
+      "measured": true,
+      "passed": true,
       "fps": [
-       null,
-       59.72,
-       59.8
+       59.41,
+       59.82,
+       60.02
       ],
       "flagged": [
-       null,
-       0.6,
+       0,
+       0,
        0
       ],
       "violations": [
-       null,
-       1,
+       0,
+       0,
        0
       ]
      }
     ]
+   },
+   "frameRate": {
+    "webgl2": {
+     "before": [
+      29.8
+     ],
+     "new": [
+      28.2
+     ],
+     "percent": 95
+    },
+    "webgpu": {
+     "before": [
+      59.3
+     ],
+     "new": [
+      58.2
+     ],
+     "percent": 98
+    }
    }
   },
   "cloud-runner-port": {
@@ -2165,15 +2989,51 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "flashes",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "7bf7e80d26",
+      "size": "390x844",
+      "measured": true,
+      "passed": false,
+      "fps": [
+       48.91,
+       51.6,
+       55.94
+      ],
+      "flagged": [
+       0,
+       0.4,
+       0
+      ],
+      "violations": [
+       0,
+       1,
+       0
+      ]
+     }
+    ]
    },
    "frameRate": {
-    "new": 41,
-    "before": 42.1,
-    "percent": 97,
-    "run": "look17.log"
+    "webgl2": {
+     "before": [
+      19.6
+     ],
+     "new": [
+      19.4
+     ],
+     "percent": 99
+    },
+    "webgpu": {
+     "before": [
+      42.1
+     ],
+     "new": [
+      41
+     ],
+     "percent": 97
+    }
    }
   },
   "shape-shift-sprint": {
@@ -2253,7 +3113,7 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not measured",
+    "result": "flashes",
     "codeChangedSince": false,
     "runs": [
      {
@@ -2276,6 +3136,27 @@
        0,
        2
       ]
+     },
+     {
+      "commit": "7bf7e80d26",
+      "size": "390x844",
+      "measured": true,
+      "passed": false,
+      "fps": [
+       60.02,
+       59.75,
+       59.93
+      ],
+      "flagged": [
+       0,
+       0,
+       0.5
+      ],
+      "violations": [
+       0,
+       0,
+       2
+      ]
      }
     ]
    },
@@ -2287,26 +3168,40 @@
     ]
    },
    "frameRate": {
-    "new": 60.1,
-    "before": 60,
-    "percent": 100,
-    "run": "look16.log"
+    "webgl2": {
+     "before": [
+      47.1
+     ],
+     "new": [
+      48.7
+     ],
+     "percent": 103
+    },
+    "webgpu": {
+     "before": [
+      60
+     ],
+     "new": [
+      60.1
+     ],
+     "percent": 100
+    }
    }
   },
   "number-surge": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "3579e358",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       56.02,
-       57.78,
-       59.07
+       58.29,
+       58.98,
+       58.25
       ],
       "flagged": [
        0,
@@ -2323,17 +3218,17 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "b3a8fb15",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       39.21,
-       39.91,
-       40.76
+       40.68,
+       40.64,
+       40.69
       ],
       "flagged": [
        0,
@@ -2349,7 +3244,7 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not measured",
+    "result": "pass",
     "codeChangedSince": false,
     "runs": [
      {
@@ -2372,30 +3267,65 @@
        0,
        0
       ]
+     },
+     {
+      "commit": "7bf7e80d26",
+      "size": "390x844",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       57.52,
+       59.01,
+       59.32
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
      }
     ]
    },
    "frameRate": {
-    "new": 58.5,
-    "before": 58.9,
-    "percent": 99,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      33.7
+     ],
+     "new": [
+      33.3
+     ],
+     "percent": 99
+    },
+    "webgpu": {
+     "before": [
+      58.9
+     ],
+     "new": [
+      58.5
+     ],
+     "percent": 99
+    }
    }
   },
   "splat-turf": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "f6d160f1",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       59.67,
-       59.74,
-       59.6
+       59.75,
+       59.35,
+       59.83
       ],
       "flagged": [
        0,
@@ -2412,17 +3342,17 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "b3a8fb15",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       53.01,
-       52.64,
-       50.56
+       53.76,
+       51.2,
+       51.74
       ],
       "flagged": [
        0,
@@ -2472,26 +3402,40 @@
     ]
    },
    "frameRate": {
-    "new": 59.7,
-    "before": 60,
-    "percent": 100,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      42.2
+     ],
+     "new": [
+      42.3
+     ],
+     "percent": 100
+    },
+    "webgpu": {
+     "before": [
+      60
+     ],
+     "new": [
+      59.7
+     ],
+     "percent": 100
+    }
    }
   },
   "polarity-orbs": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "fec727bc",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       58.08,
-       57.79,
-       57.44
+       57.07,
+       58.3,
+       57.85
       ],
       "flagged": [
        0,
@@ -2508,17 +3452,17 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "b3a8fb15",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       40.79,
-       41.57,
-       41.07
+       41.84,
+       41.02,
+       40.34
       ],
       "flagged": [
        0,
@@ -2561,10 +3505,24 @@
     ]
    },
    "frameRate": {
-    "new": 53.3,
-    "before": 54.4,
-    "percent": 98,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      27.4
+     ],
+     "new": [
+      29.6
+     ],
+     "percent": 108
+    },
+    "webgpu": {
+     "before": [
+      54.4
+     ],
+     "new": [
+      53.3
+     ],
+     "percent": 98
+    }
    }
   },
   "beat-hopper": {
@@ -2623,25 +3581,67 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "flashes",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "d3521820f7",
+      "size": "390x844",
+      "measured": true,
+      "passed": false,
+      "fps": [
+       56.22,
+       58.95,
+       59.56
+      ],
+      "flagged": [
+       0.4,
+       0,
+       0.5
+      ],
+      "violations": [
+       1,
+       0,
+       3
+      ]
+     }
+    ]
+   },
+   "frameRate": {
+    "webgl2": {
+     "before": [
+      30.2
+     ],
+     "new": [
+      29.9
+     ],
+     "percent": 99
+    },
+    "webgpu": {
+     "before": [
+      49.7
+     ],
+     "new": [
+      51.9
+     ],
+     "percent": 104
+    }
    }
   },
   "ramayan": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "93ae77882c",
+      "commit": "dfd3c37907",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       32.78,
-       43.82,
-       50.54
+       33.4,
+       45.37,
+       49.86
       ],
       "flagged": [
        0,
@@ -2658,17 +3658,38 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "dfa11b38",
+      "commit": "dfd3c37907",
+      "size": "960x540",
+      "measured": false,
+      "passed": false,
+      "fps": [
+       16.56,
+       13.87,
+       20.44
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "commit": "dfd3c37907",
       "size": "640x360",
       "measured": true,
       "passed": true,
       "fps": [
-       26.12,
-       25.19,
-       27.11
+       27.04,
+       30.62,
+       33.72
       ],
       "flagged": [
        0,
@@ -2711,10 +3732,24 @@
     ]
    },
    "frameRate": {
-    "new": 27.3,
-    "before": 28.3,
-    "percent": 96,
-    "run": "look17.log"
+    "webgl2": {
+     "before": [
+      16.6
+     ],
+     "new": [
+      15.6
+     ],
+     "percent": 94
+    },
+    "webgpu": {
+     "before": [
+      28.3
+     ],
+     "new": [
+      27.3
+     ],
+     "percent": 96
+    }
    }
   },
   "vault-breakers": {
@@ -2773,9 +3808,31 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "flashes",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "d3521820f7",
+      "size": "390x844",
+      "measured": true,
+      "passed": false,
+      "fps": [
+       58.19,
+       50.09,
+       58.37
+      ],
+      "flagged": [
+       0,
+       0,
+       0.5
+      ],
+      "violations": [
+       0,
+       0,
+       1
+      ]
+     }
+    ]
    }
   },
   "bank-shot": {
@@ -2834,31 +3891,67 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "flashes",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "d3521820f7",
+      "size": "390x844",
+      "measured": true,
+      "passed": false,
+      "fps": [
+       40,
+       39.16,
+       40.19
+      ],
+      "flagged": [
+       0,
+       0,
+       0.9
+      ],
+      "violations": [
+       0,
+       0,
+       2
+      ]
+     }
+    ]
    },
    "frameRate": {
-    "new": 18,
-    "before": 18.1,
-    "percent": 99,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      11.8
+     ],
+     "new": [
+      11.6
+     ],
+     "percent": 98
+    },
+    "webgpu": {
+     "before": [
+      18.1
+     ],
+     "new": [
+      18
+     ],
+     "percent": 99
+    }
    }
   },
   "patrol-wing": {
    "webgpu 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "fec727bc",
+      "commit": "40816b6183",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       56.71,
        59.3,
-       57.26
+       59.08,
+       57.07
       ],
       "flagged": [
        0,
@@ -2875,17 +3968,17 @@
    },
    "webgl2 16:9": {
     "result": "pass",
-    "codeChangedSince": true,
+    "codeChangedSince": false,
     "runs": [
      {
-      "commit": "b3a8fb15",
+      "commit": "40816b6183",
       "size": "960x540",
       "measured": true,
       "passed": true,
       "fps": [
-       37.31,
-       33.98,
-       35.02
+       35.4,
+       42.86,
+       35.08
       ],
       "flagged": [
        0,
@@ -2901,26 +3994,26 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not measured",
+    "result": "pass",
     "codeChangedSince": false,
     "runs": [
      {
-      "commit": "4a13ae3d1e",
+      "commit": "40816b6183",
       "size": "390x844",
-      "measured": false,
-      "passed": false,
+      "measured": true,
+      "passed": true,
       "fps": [
-       null,
-       56.94,
-       59.88
+       59.81,
+       59.8,
+       59.4
       ],
       "flagged": [
-       null,
+       0,
        0,
        0
       ],
       "violations": [
-       null,
+       0,
        0,
        0
       ]
@@ -2928,10 +4021,60 @@
     ]
    },
    "frameRate": {
-    "new": 55.4,
-    "before": 51.5,
-    "percent": 108,
-    "run": "look16.log"
+    "webgl2": {
+     "before": [
+      22.7,
+      33.8,
+      43,
+      34.4,
+      40.2,
+      38,
+      31.1,
+      30.4,
+      30.2,
+      30.2,
+      30.7,
+      32.4,
+      31.1
+     ],
+     "new": [
+      22.3,
+      30,
+      29.8,
+      29.7,
+      30.2,
+      34.5,
+      30.4,
+      30.7,
+      29.9,
+      33.2,
+      30.2,
+      29.8,
+      28.1,
+      29.7,
+      28.9,
+      30.1,
+      30,
+      30,
+      30.7,
+      29.5,
+      30
+     ],
+     "percent": 96
+    },
+    "webgpu": {
+     "before": [
+      55.7,
+      56.2,
+      55.6
+     ],
+     "new": [
+      57.8,
+      55.2,
+      55.1
+     ],
+     "percent": 99
+    }
    }
   },
   "blockfall-reactor": {
@@ -2990,15 +4133,51 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "pass",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "d3521820f7",
+      "size": "390x844",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       56.58,
+       56.86,
+       56.4
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     }
+    ]
    },
    "frameRate": {
-    "new": 33.5,
-    "before": 30.4,
-    "percent": 110,
-    "run": "look14.log"
+    "webgl2": {
+     "before": [
+      19.1
+     ],
+     "new": [
+      19.2
+     ],
+     "percent": 101
+    },
+    "webgpu": {
+     "before": [
+      30.4
+     ],
+     "new": [
+      33.5
+     ],
+     "percent": 110
+    }
    }
   },
   "tidebound": {
@@ -3057,9 +4236,59 @@
     ]
    },
    "webgpu phone 390x844": {
-    "result": "not run",
+    "result": "pass",
     "codeChangedSince": false,
-    "runs": []
+    "runs": [
+     {
+      "commit": "d3521820f7",
+      "size": "390x844",
+      "measured": true,
+      "passed": true,
+      "fps": [
+       59.83,
+       59.67,
+       59.61
+      ],
+      "flagged": [
+       0,
+       0,
+       0
+      ],
+      "violations": [
+       0,
+       0,
+       0
+      ]
+     }
+    ]
+   },
+   "frameRate": {
+    "webgl2": {
+     "before": [
+      60,
+      29.9,
+      29,
+      28.5,
+      29
+     ],
+     "new": [
+      28.4,
+      29,
+      28.8,
+      28.8,
+      28.8
+     ],
+     "percent": 99
+    },
+    "webgpu": {
+     "before": [
+      58.6
+     ],
+     "new": [
+      57
+     ],
+     "percent": 97
+    }
    }
   }
  }

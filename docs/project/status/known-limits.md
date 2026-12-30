@@ -74,15 +74,19 @@ Most features that earlier versions listed here as missing now draw on WebGL2 an
   (iOS 27.2, WKWebView, with ten pages also opened in Safari) and a real Galaxy A54 5G (Android 16, Chrome 134). On the iPhone, 9 of 37 games
   passed the 2 GB page limit and the page was ended. On the Galaxy, 11 of 37 crashed or showed no 3D scene, and most of the others ran at 1 to
   9 fps. Aura Slam and Aura FC draw wrongly on the iPhone with WebGPU and correctly with WebGL2. No real iPad was available.
-- **Flash checks cover the first part of a hands-free run.** Each run records three 15 s clips. At 16:9 all 37 games have passed on WebGPU, but
-  Pip's Big Leap is borderline: one of its last three runs had two single flagged frames. On WebGL2, Aura Links and the current Pip's Big Leap
-  ran below the 25 fps the check needs, so they have no result. Some passes predate later changes made for portrait screens.
-- **At phone size (390x844, WebGPU) some games still flash briefly, and not every game was checked.** Flagged for up to 1.3 s in a 15 s clip:
-  Pip's Big Leap, Splat Turf, Ramayan, Apex Overdrive, Craterline GP, Saltwind Highway, Shape Shift Sprint, Duneglide and Ion Circuit. Results per
-  game are in `evidence/gpu-verify/game-visuals/summary.json`. A pass is evidence, not a safety certification.
-- **The flash protection makes some games harder to read on phones while they move.** On a real iPhone 18 Pro, Pip's Big Leap turns pale and
-  smeared, Splat Turf's paint trail is pale, and Gridlock Courier is hazy. Iron Crown ran slower there than before (49, 57, 50 fps against 30, 51,
-  34 in three pairs); the cause is not known.
+- **Flash checks cover the first part of a hands-free run.** Each run records three 15 s clips. At 16:9 all 37 games pass on WebGPU and 36 on
+  WebGL2. Aura Links on WebGL2 ran below the 25 fps the check needs in every run, so it has no result there; those clips showed no violation.
+- **Pip's Big Leap looks soft while he moves.** The flash protection blurs and pales the scenery around him, also at 16:9. Offline estimates found
+  no clearer setting that stays safely under the flash limit.
+- **At phone size (390x844, WebGPU) 16 of 37 games still flash briefly.** Flagged for up to 1.5 s in a 15 s clip, some for a single frame: Apex
+  Overdrive, Aura Hoops, Bank Shot, Beat Hopper, The Bellkeeper's Walk, Craterline GP, Cross Hop, Cumulus Dash, Ion Circuit, Pip's Big Leap,
+  Ramayan, Saltwind Highway, Serpentine Sky Run, Shape Shift Sprint, Splat Turf and Vault Breakers. In Aura Hoops it is the slow-motion replay
+  camera. In Cross Hop it is the hopping frog: a calmer version passed the check, but he looked see-through on real phones. WebGL2 was not
+  checked at this size. Results per game are in `evidence/gpu-verify/game-visuals/summary.json`. A pass is evidence, not a safety certification.
+- **The flash protection makes some games harder to read on phones while they move.** On a real iPhone 18 Pro, Pip's Big Leap turned pale and
+  smeared, Splat Turf's paint trail was pale, and Gridlock Courier was hazy. Iron Crown ran slower there than before (49, 57, 50 fps against 30,
+  51, 34 in three pairs); the cause is not known. A last run on
+  2026-12-30 still showed Pip's Big Leap washed out while he moves, and Patrol Wing's landscape smeared in turns.
 - **Pip's Big Leap can throw the player sideways on a jump.** On some platforms a rounding error in `moveAxis`
   (`apps/showcase-pips-big-leap/src/game/player.ts`) treats the platform he stands on as a wall and moves him up to 5.9 m in one frame. In a
   scripted test it hit 240 of 747 jumps. Not fixed: skipping the platform he stands on stops it in that test, but the autopilot then falls far
