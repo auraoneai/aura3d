@@ -3433,14 +3433,16 @@ export function mergeTerrainDiscSpecs(
 /**
  * Lean batched green-side tournament gallery ropes (`instances.custom` stanchion posts + merged catenary
  * `tubeSweepMesh` braided ropes) + sculpted `articulatedFolkSlots` gallery spectators & marshal (`gallery-spectators`)
- * along the ropes and in both tournament grandstands.
+ * along the ropes and in both tournament grandstands. Pass `spectators` false where the Idol fans stand instead: merging the
+ * crowd is half the work of building a hole.
  */
 export function buildGalleryRopeAndSpectatorBatches(
   cx: number,
   cz: number,
   greenRadius: number,
   terrain: HoleTerrain,
-  rng: () => number
+  rng: () => number,
+  spectators = true
 ): any[] {
   const out: any[] = [];
   const stanchionSpec = cachedSpec("links:gallery-stanchion-v2", () =>
@@ -3506,6 +3508,9 @@ export function buildGalleryRopeAndSpectatorBatches(
       castShadow: false
     })
   );
+
+  // These were the scene rng's last draws, so nothing placed later moves.
+  if (!spectators) return out;
 
   // Shared 10-material golf apparel palette for the entire batched gallery + grandstand crowd (1 multi-material node!)
   // Suppresses clearcoat & outdoor HDRI tree-branch reflections on all skin & apparel (`clearcoat: 0, envMapIntensity: 0.08..0.10`).

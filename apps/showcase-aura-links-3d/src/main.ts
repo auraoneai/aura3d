@@ -213,6 +213,7 @@ import { treesBlockingShot, type TreeSpot } from "./game/treeClearance";
 import { clubhouseSpot, courseTreeSpots, treeColliders } from "./game/treeSpots";
 import { presentedBallPos } from "./game/ballView";
 import { holeCardTransition, holeCardVisible, holeMap, holeMapSvg, holeSubtitle, holeTitle, shotStatsLabel } from "./game/holeCard";
+import { HIDDEN_SCALE, hideMarker } from "./game/hiddenMarker";
 import { clubForShot, planShot, puttRange, type ShotPlan } from "./game/autopilot";
 import {
   bracketRows,
@@ -250,7 +251,6 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smoothstep = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const mix3 = (a: Vec3, b: Vec3, t: number): Vec3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-const HIDDEN_SCALE = 0.0001;
 const TRAIL_COUNT = 16;
 /**
  * drawn ball radius (m): about 2.3x a real 21 mm ball, half the cup's 0.2 m width. At 0.035 the ball hid behind
@@ -629,10 +629,8 @@ function buildDressingNodes(course: CourseSpec, hole: HoleSpec, terrain: HoleTer
     const sz = cz + 3.5;
     nodes.push(...buildTournamentBleacherNodes(cx, cz, sx, sz, terrain, course.palette, side < 0 ? "l" : "r"));
   }
-  const gallery = buildGalleryRopeAndSpectatorBatches(cx, cz, hole.layout.greenRadius, terrain, rng);
-  nodes.push(...(idolArt
-    ? [...withoutNodes(gallery, ["gallery-spectators"]), buildIdolGallerySpectatorsNode(cx, cz, hole.layout.greenRadius, terrain)]
-    : gallery));
+  nodes.push(...buildGalleryRopeAndSpectatorBatches(cx, cz, hole.layout.greenRadius, terrain, rng, !idolArt));
+  if (idolArt) nodes.push(buildIdolGallerySpectatorsNode(cx, cz, hole.layout.greenRadius, terrain));
 
   return nodes;
 }
@@ -3078,7 +3076,7 @@ function frame(realDt: number): void {
         const s = Math.max(0.2, 1 - i / (TRAIL_COUNT + 1));
         h.setPosition(pt[0], pt[1], pt[2]).setScale([s, s, s]).setVisible(true);
       } else {
-        h.setScale(HIDDEN_SCALE).setVisible(false);
+        hideMarker(h);
       }
     }
 
@@ -3100,7 +3098,7 @@ function frame(realDt: number): void {
           const pz = r.ballPos[2] + Math.cos(yaw) * range * pw;
           landingRingHandle?.setPosition(px, t.height(px, pz) + 0.05, pz).setRotation(Math.PI / 2, 0, 0).setScale([0.35, 0.35, 0.35]).setVisible(true);
         } else {
-          landingRingHandle?.setScale(HIDDEN_SCALE).setVisible(false);
+          hideMarker(landingRingHandle);
         }
       } else {
         // owner (Mare tee): the 28 m aim line started 0.5 m past the ball, so its near tip read as a second ball up the line;
@@ -3118,9 +3116,9 @@ function frame(realDt: number): void {
       const pulse = state.reducedMotion ? 0 : now / 480;
       cupPulseHandle?.setPosition(t.cup[0], t.cup[1] + 0.05, t.cup[2]).setRotation(Math.PI / 2, 0, pulse).setScale([1.1, 1.1, 1.1]).setVisible(r.lie === "green" || r.lie === "fringe");
     } else {
-      aimLineHandle?.setScale(HIDDEN_SCALE).setVisible(false);
-      landingRingHandle?.setScale(HIDDEN_SCALE).setVisible(false);
-      cupPulseHandle?.setScale(HIDDEN_SCALE).setVisible(false);
+      hideMarker(aimLineHandle);
+      hideMarker(landingRingHandle);
+      hideMarker(cupPulseHandle);
     }
 
     // ground ring that marks the ball when the camera is far away
@@ -3129,7 +3127,7 @@ function frame(realDt: number): void {
       const show = camDist > 9 && state.phase !== "card" && state.ball?.status !== "holed";
       const k = clamp(camDist * 0.03, 0.3, 3);
       if (show) ballMarkerHandle.setPosition(bp[0], t.height(bp[0], bp[2]) + 0.03, bp[2]).setRotation(Math.PI / 2, 0, 0).setScale([k, k, k]).setVisible(true);
-      else ballMarkerHandle.setScale(HIDDEN_SCALE).setVisible(false);
+      else hideMarker(ballMarkerHandle);
     }
 
     // 5x5 green read slope contour grid between ball and cup on the green
@@ -3161,7 +3159,7 @@ function frame(realDt: number): void {
           .setVisible(slopeMag > 0.004);
       });
     } else {
-      readArrowHandles.forEach((h) => h?.setScale(HIDDEN_SCALE)?.setVisible(false));
+      readArrowHandles.forEach(hideMarker);
     }
 
     // golfer pose — the swing drive owns the animation through the shot
