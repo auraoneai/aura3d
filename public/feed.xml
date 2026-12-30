@@ -11,6 +11,13 @@
     <uri>https://auraone.ai</uri>
   </author>
   <entry>
+    <title>Patrol Wing | Making the Aura3D game</title>
+    <id>https://auraone.ai/aura3d/games/patrol-wing/</id>
+    <link href="https://auraone.ai/aura3d/games/patrol-wing/" rel="alternate" type="text/html" />
+    <updated>2026-12-30T00:00:00Z</updated>
+    <summary>Hold the ring line, then flare onto the pad. A free racing and driving browser game built with Aura3D: play it, then read how it works.</summary>
+  </entry>
+  <entry>
     <title>Cross Hop | Making the Aura3D game</title>
     <id>https://auraone.ai/aura3d/games/cross-hop/</id>
     <link href="https://auraone.ai/aura3d/games/cross-hop/" rel="alternate" type="text/html" />
@@ -30,13 +37,6 @@
     <link href="https://auraone.ai/aura3d/games/lamplight-line/" rel="alternate" type="text/html" />
     <updated>2026-12-29T00:00:00Z</updated>
     <summary>Drive a tram through a changing day, picking up passengers and bringing them home. A free racing and driving browser game built with Aura3D.</summary>
-  </entry>
-  <entry>
-    <title>Patrol Wing | Making the Aura3D game</title>
-    <id>https://auraone.ai/aura3d/games/patrol-wing/</id>
-    <link href="https://auraone.ai/aura3d/games/patrol-wing/" rel="alternate" type="text/html" />
-    <updated>2026-12-29T00:00:00Z</updated>
-    <summary>Hold the ring line, then flare onto the pad. A free racing and driving browser game built with Aura3D: play it, then read how it works.</summary>
   </entry>
   <entry>
     <title>Aura Diamond 3D | Making the Aura3D game</title>
