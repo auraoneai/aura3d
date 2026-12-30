@@ -46,6 +46,23 @@ export function spiritGrowth(ahead: number, aside: number): number {
   return (1 + (beside - 1) * smooth01(0.9, 1.9, Math.abs(aside))) * behind;
 }
 
+/**
+ * Frames narrower than this (width over height) are a phone held upright. The picture is a quarter as wide there, so one thing
+ * close to the camera covers most of it; the three rules below apply only then.
+ */
+export const PORTRAIT_ASPECT = 0.85;
+/**
+ * False for a gate that is not raised in portrait: deep inside a barrel roll the road turns the gate across the view, and its
+ * dark posts swept over the sky and the pale clouds. Decided by the place alone, so no gate comes or goes while in sight.
+ */
+export const gateStands = (s: number, portrait: boolean, rolls: readonly { readonly from: number; readonly len: number }[]): boolean =>
+  !portrait || !rolls.some((roll) => s > roll.from + 20 && s < roll.from + roll.len);
+/**
+ * Portrait: metres behind the runner at which an ogre stops being drawn. It can touch him until 1.7 m plus one step (sim.ts), and
+ * keeps its full size until here; any later it covers him and half the road on its way past the camera.
+ */
+export const PORTRAIT_OGRE_CUTOFF = 2.8;
+
 /** Size of the big stone lantern `ahead` metres in front of the runner: it sinks into the flank before it fills the view's edge. */
 export const stoneLanternGrowth = (ahead: number): number => smooth01(3, 18, ahead);
 

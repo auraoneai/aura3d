@@ -62,7 +62,7 @@ import { createCinePostDriver, type CinePostState } from "./art/cinePost";
 import { createShotDirector, type Shot } from "./art/shots";
 import { RoadRubble } from "./art/roadRubble";
 import { pageGroundFxTier } from "../shared/ground-fx";
-import { createThinning, finGrowth, flagGrowth, flowAmount, gateShadeAmount, keepAmount, lanternGrowth, pickupGrowth, rushAmount, spiritGrowth, stoneLanternGrowth } from "./art/flashSafety";
+import { PORTRAIT_ASPECT, PORTRAIT_OGRE_CUTOFF, createThinning, finGrowth, flagGrowth, flowAmount, gateShadeAmount, gateStands, keepAmount, lanternGrowth, pickupGrowth, rushAmount, spiritGrowth, stoneLanternGrowth } from "./art/flashSafety";
 import { BEND_PROBE, auraPulse, createRunnerAnimator, runnerLean, type MixerActorLike, type RunnerAnimator } from "./art/motion";
 import { labCameraOptions, readLabFlags } from "../shared/lab-flags";
 
@@ -979,6 +979,7 @@ export function buildWorld(options: WorldOptions = {}): World {
       const update = (simState: RunState, dt: number, time: number, aspect: number, outro = 0, blend?: PresentSample): void => {
         const S = blend ? withSample(simState, blend) : simState;
         visibilityWrites = 0;
+        const portrait = aspect < PORTRAIT_ASPECT;
         const frame = frameAt(samples, Math.min(S.s, ROAD_LENGTH));
         node("sky").setPosition(frame.p[0], frame.p[1], frame.p[2]);
         node("sky").setUniform?.("skyTime", time);
@@ -1361,6 +1362,7 @@ export function buildWorld(options: WorldOptions = {}): World {
             // Idol torii feet scale with the body's girth: where the body is too slim (the tail) the inner posts would
             // stand in the outer lane, so no gate is raised there (pass-through QA)
             if (idol && !toriiClearsLanes(gf.girth)) continue;
+            if (!gateStands(s0, portrait, ROLL_SECTIONS)) continue;
             const kept = keepAmount((first + k) / GATE_EVERY, gateLevel);
             if (kept <= 0) continue;
             const sink = -GATE_SINK * (1 - kept);
@@ -1525,6 +1527,7 @@ export function buildWorld(options: WorldOptions = {}): World {
           // past the runner every road entity drifts back through the chase camera (5.75 m back): stop drawing it before it
           // reaches the lens (GPU QA: a soul filled the whole frame as a dark blur); a punted oni tumbles off to the side
           if (s < S.s - (ent.punt ? 12 : ENTITY_BEHIND_CUTOFF) || s > S.s + 420) continue;
+          if (portrait && ent.type === "oni" && !ent.punt && s < S.s - PORTRAIT_OGRE_CUTOFF) continue;
           const pool = POOLS[ent.type];
           const parts3 = ENTITY_PARTS[ent.type];
           if (!pool || !parts3) continue;
@@ -1646,6 +1649,7 @@ export function buildWorld(options: WorldOptions = {}): World {
               if (!slot.active) { hide(`${prefix}-${i}`); continue; }
               slot.age += dt;
               if (slot.age >= slot.life) { slot.active = false; hide(`${prefix}-${i}`); continue; }
+              if (peakAlpha <= 0) { hide(`${prefix}-${i}`); continue; }
               const t01 = Math.max(0, Math.min(1, slot.age / slot.life));
               const h = show(`${prefix}-${i}`, true);
               const grow = slot.scale * (0.72 + 0.62 * t01);
@@ -1655,12 +1659,14 @@ export function buildWorld(options: WorldOptions = {}): World {
               h.setUniform?.("flipTint", [...slot.tint]);
             }
           };
-          stepPool("vfx-plasma", plasmaBursts, 0.92);
+          // A glow burst stands still where the runner was, so a moment later the camera flies through it. In portrait it then veils
+          // the whole road and the runner, who lost his colours at every gate and every fourth orb (flash safety, WCAG 2.3.1).
+          stepPool("vfx-plasma", plasmaBursts, portrait ? 0 : 0.92);
           stepPool("vfx-dust", dustBursts, 0.72);
           boostSparkLeft = Math.max(0, boostSparkLeft - dt);
           boostPlasmaLeft = Math.max(0, boostPlasmaLeft - dt);
-          const showSparkFx = boostSparkLeft > 0 && !reducedMotion;
-          const showPlasmaFx = boostPlasmaLeft > 0 && !reducedMotion;
+          const showSparkFx = boostSparkLeft > 0 && !reducedMotion && !portrait;
+          const showPlasmaFx = boostPlasmaLeft > 0 && !reducedMotion && !portrait;
           show("boost-sparks-fx", showSparkFx);
           if (showSparkFx) node("boost-sparks-fx").setPosition(boostSparkPos[0], boostSparkPos[1], boostSparkPos[2]);
           show("boost-plasma-fx", showPlasmaFx);

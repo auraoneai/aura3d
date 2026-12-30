@@ -30,8 +30,8 @@ import {
   type AuraVec3
 } from "@aura3d/engine";
 import { buildRoadSamples, frameAt, onRoad, type RoadSample } from "../../../examples/saiyan-snake-way-port/road";
-import { createThinning, keepAmount } from "../../../examples/saiyan-snake-way-port/art/flashSafety";
-import { ROAD_LENGTH, type RunState } from "../../../examples/saiyan-snake-way-port/sim";
+import { PORTRAIT_ASPECT, createThinning, gateStands, keepAmount } from "../../../examples/saiyan-snake-way-port/art/flashSafety";
+import { ROAD_LENGTH, ROLL_SECTIONS, type RunState } from "../../../examples/saiyan-snake-way-port/sim";
 import { mountVsm } from "../../../examples/shared/vsm-node";
 
 const EAGLES_ID = "serpent-v64-canyon-eagles";
@@ -146,7 +146,8 @@ export interface SerpentLivingCanyon {
   reset(): void;
   triggerShockwave(origin: AuraVec3): void;
   runnerWorldPos(state: Pick<RunState, "s" | "laneX" | "y" | "puff" | "flyX" | "flyY">): AuraVec3;
-  step(dt: number, state: RunState, reducedMotion: boolean): void;
+  /** `aspect`: width of the frame over its height. */
+  step(dt: number, state: RunState, reducedMotion: boolean, aspect: number): void;
 }
 
 export function createSerpentLivingCanyon(): SerpentLivingCanyon {
@@ -459,7 +460,8 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
       }
     },
     runnerWorldPos,
-    step(dt: number, state: RunState, reducedMotion: boolean): void {
+    step(dt: number, state: RunState, reducedMotion: boolean, aspect: number): void {
+      const stands = (cell: number): boolean => gateStands(cell * GATE_RING_STEP_M, aspect < PORTRAIT_ASPECT, ROLL_SECTIONS);
       const safeDt = Math.min(0.05, Math.max(0, dt));
       const motionScale = reducedMotion ? 0.3 : 1;
       elapsed += safeDt * motionScale;
@@ -476,7 +478,7 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
         const ringCell = Math.floor(state.s / GATE_RING_STEP_M);
         if (ringCell > lastRingCell) {
           lastRingCell = ringCell;
-          if (!reducedMotion && keepAmount(ringCell, gateLevel) > 0.5) {
+          if (!reducedMotion && keepAmount(ringCell, gateLevel) > 0.5 && stands(ringCell)) {
             const origin = runnerWorldPos(state);
             shockwave.trigger(origin);
             shockwaveHandle?.setPosition(origin[0], origin[1], origin[2]);
@@ -493,7 +495,7 @@ export function createSerpentLivingCanyon(): SerpentLivingCanyon {
         const gf = frameAt(samples, gateS);
         const leftH = crystalHandles[p * 2];
         const rightH = crystalHandles[p * 2 + 1];
-        const kept = keepAmount(firstGateIdx + p, gateLevel) > 0.5;
+        const kept = keepAmount(firstGateIdx + p, gateLevel) > 0.5 && stands(firstGateIdx + p);
         if (kept !== gateShown[p]) {
           gateShown[p] = kept;
           for (const h of [leftH, rightH, bubbleHandles[p * 2], bubbleHandles[p * 2 + 1]]) h?.setVisible(kept);
