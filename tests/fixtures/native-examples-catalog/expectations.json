@@ -2628,7 +2628,7 @@
       },
       "source": {
         "path": "apps/showcase-aura-hoops-3d/src/main.ts",
-        "sha256": "60ca172ddb79c56029221958a008b17188c0d1c848acab48266710b951e12452"
+        "sha256": "5bedbe0da9fba0e7f54fe45b02e740e2729ccb0702b5e8569812920bfd84f596"
       },
       "sourceDependencies": [
         {
